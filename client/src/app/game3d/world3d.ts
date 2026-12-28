@@ -59,6 +59,7 @@ import { buildTownBuildings, createInteriors, InteriorsHandle, INTERIOR_COLLIDER
 import { DestructibleData, damageDestructible, applyDestructibleVisuals, createBreakEffect } from './destructible';
 import { setTextureAnisotropy } from './textures';
 import { setSurfaceAnisotropy } from './surfaces';
+import { шейдерКомпилятор } from './shaderCompiler';
 import { createNavigator, NavigatorHandle, NavTarget } from './navigator';
 import { chopFor } from './waterWaves';
 import { audio } from '../audio';
@@ -985,6 +986,7 @@ private roll = 0;
     // видно почти вдоль, и с 4 она превращается в мыльную муть там, куда
     // игрок смотрит. Ставим ДО buildTerrain: текстуры создаются там и
     // берут это значение при создании.
+    await шейдерКомпилятор.init();
     setTextureAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
     // §317: то же для настоящих PBR-поверхностей (surfaces.ts). Модуль
     // держит свои текстуры отдельно от процедурных.
@@ -1392,6 +1394,12 @@ private roll = 0;
     stageT0 = performance.now();
     await this.renderer.compileAsync(this.scene, this.camera);
     stageLog('compileAsync', stageT0);
+    // Прогрев шейдеров с нашим компилятором: кэш в IndexedDB, отчёт о прогрессе.
+    stageT0 = performance.now();
+    await шейдерКомпилятор.прогревать(this.scene, this.camera, this.renderer, (загружено, всего) => {
+      onProgress?.(0.97 + (загружено / Math.max(всего, 1)) * 0.02);
+    });
+    stageLog('шейдерКомпилятор.прогревать', stageT0);
     onProgress?.(0.97);
     stageT0 = performance.now();
     this.composer.render();

@@ -25,6 +25,7 @@ import {
   type DisplayMode, type GraphicsLevel,
 } from './settings';
 import { gearFromEquipment } from './hud';
+import { оптимизаторЗагрузки } from './game3d/loadingOptimizer';
 import {
   chatMessage, chatVisible, closeChat, hideTarget, loadInventory, loadQuests, loadRegions, updateMinimap, renderUnreadBadge,
   refreshDailyTasksBadge,
@@ -645,6 +646,12 @@ export async function enterWorld(character: Character): Promise<void> {
       console.warn("[enterWorld] Failed to load equipment early", e);
     }
   }
+
+  // Оптимизация загрузки: инициируем кэш IndexedDB. Повторный вход —
+  // критические ресурсы из кэша, сеть не грузим. Ресурсы добавляются
+  // через оптимизаторЗагрузки.добавить() при конкретных действиях
+  // (заход в подземелье, открытие инвентаря и т.д.).
+  await оптимизаторЗагрузки.init();
 
   world = new World();
   world3d = new World3D();

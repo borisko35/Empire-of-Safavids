@@ -19,6 +19,7 @@ import { captureReferralFromUrl } from './referral';
 // textures and file-based PNG sprites are used as fallback.
 import { textureManager, spriteManager, assetStorage } from '../assets/index';
 import { loadSafavidAssets } from './game3d/safavidLoader';
+import { проверитьИграбельность, можноЗапуститьИгру } from './game3d/playabilityCheck';
 void textureManager; void spriteManager; void assetStorage;
 
 /**
@@ -84,6 +85,28 @@ async function boot(): Promise<void> {
 
   // Индикатор состояния соединения
   initConnectionIndicator();
+
+  // Проверка играбельности устройства: WebGL, GPU, память, сеть.
+  // Если устройство критически слабое — предупреждаем игрока заранее,
+  // а не пускаем в мир, где всё будет тормозить.
+  const играбельность = проверитьИграбельность();
+  console.debug('[Играбельность]', JSON.stringify(играбельность.устройство));
+  console.debug('[Играбельность] уровень:', играбельность.уровень, 'оценка:', играбельность.оценка);
+  if (играбельность.уровень === 'критично') {
+    toast(
+      'Устройство может не потянуть игру. ' +
+      играбельность.проблемы.join('. ') +
+      '. ' +
+      играбельность.рекомендации.join('. '),
+      'warning',
+    );
+  } else if (играбельность.уровень === 'предупреждение') {
+    toast(
+      'Рекомендуем «Низкое» качество графики в настройках. ' +
+      играбельность.проблемы.join('. '),
+      'info',
+    );
+  }
 
   // Экранный режим, громкость и звуки интерфейса — до входа в игру
   applyBootSettings();
