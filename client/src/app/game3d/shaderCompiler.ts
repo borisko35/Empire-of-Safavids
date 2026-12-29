@@ -26,16 +26,6 @@ export interface ШейдерОтчёт {
   времяМс: number;
 }
 
-/** Фолбэк-материал, если компиляция шейдера упала */
-const БЕЗОПАСНЫЙ_МАТЕРИАЛ = new THREE.MeshBasicMaterial({
-  color: 0x333333,
-  fog: false,
-  depthWrite: true,
-});
-
-/** Хранит скомпилированные программы по ключу шейдера */
-const программаКэш = new Map<string, THREE.WebGLProgram>();
-
 /** Запись кэша для IndexedDB */
 interface КэшЗапись {
   ключ: string;
@@ -44,19 +34,38 @@ interface КэшЗапись {
   время: number;
 }
 
-/** Открывает IndexedDB для кэша шейдеров */
+/** Открывает IndexedDB для кэша шейдеров. Не ждёт дольше 2 с. */
 async function открытьКэш(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return null;
-  return new Promise((resolve, reject) => {
-    const запрос = indexedDB.open(КЭШ_ИМЯ, КЭШ_ВЕРСИЯ);
-    запрос.onupgradeneeded = () => {
-      const база = запрос.result;
-      if (!база.objectStoreNames.contains('программы')) {
-        база.createObjectStore('программы', { keyPath: 'ключ' });
-      }
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (db: IDBDatabase | null): void => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(db);
     };
-    запрос.onsuccess = () => resolve(запрос.result);
-    запрос.onerror = () => reject(запрос.error);
+    const timer = setTimeout(() => finish(null), 2000);
+    try {
+      const запрос = indexedDB.open(КЭШ_ИМЯ, КЭШ_ВЕРСИЯ);
+      запрос.onupgradeneeded = () => {
+        const база = запрос.result;
+        if (!база.objectStoreNames.contains('программы')) {
+          база.createObjectStore('программы', { keyPath: 'ключ' });
+        }
+      };
+      запрос.onsuccess = () => {
+        if (done) {
+          запрос.result.close();
+          return;
+        }
+        finish(запрос.result);
+      };
+      запрос.onerror = () => finish(null);
+      запрос.onblocked = () => finish(null);
+    } catch {
+      finish(null);
+    }
   });
 }
 
@@ -93,6 +102,8 @@ async function записатьКэш(
     const хранилище = транзакция.objectStore('программы');
     хранилище.put({ ключ, вершинный, фрагментный, время: Date.now() });
     транзакция.oncomplete = () => resolve();
+    транзакция.onerror = () => resolve();
+    транзакция.onabort = () => resolve();
   });
 }
 
@@ -129,7 +140,11 @@ export class ШейдерКомпилятор {
     }
   }
 
-  /** Прогревает все шейдеры сцены. Вызывается после world3d.init() перед первым кадром. */
+  /**
+   * Прогревает все шейдеры сцены одним compileAsync. Вызывать самостоятельно
+   * не нужно, если мир уже вызвал renderer.compileAsync(): повторный проход
+   * удваивал обход сцены и компиляцию. Отчёт — по уникальным материалам.
+   */
   async прогревать(
     сцена: THREE.Scene,
     камера: THREE.Camera,
@@ -145,21 +160,17 @@ export class ШейдерКомпилятор {
       времяМс: 0,
     };
 
-    // Собираем все уникальные пары шейдеров из материалов сцены.
-    const пары = new Set<string>();
+    const материалы = new Set<THREE.Material>();
     сцена.traverse((объект) => {
       const меш = объект as THREE.Mesh & { material?: THREE.Material | THREE.Material[] };
       if (!меш.material) return;
-      const материалы = Array.isArray(меш.material) ? меш.material : [меш.material];
-      for (const м of материалы) {
-        if (typeof м === 'string' || !м.isMaterial) continue;
-        // Three.js компилирует программу при первом рендере; мы забираем исходники
-        // через onBeforeCompile-патч или читаем из материала напрямую.
-        // Прогоняем через рендерер, чтобы три сгенерировал код, и кэшируем.
+      const список = Array.isArray(меш.material) ? меш.material : [меш.material];
+      for (const м of список) {
+        if (м && typeof м !== 'string' && м.isMaterial) материалы.add(м);
       }
     });
+    this.отчёт.всегоПрограмм = материалы.size;
 
-    // compileAsync Three.js — основной путь. Он компилирует все программы сцены.
     try {
       await рендерер.compileAsync(сцена, камера);
     } catch (err) {
@@ -168,19 +179,15 @@ export class ШейдерКомпилятор {
       );
     }
 
-    // После compileAsync materials уже имеют скомпилированные программы.
-    // Считаем, сколько программ в рендерере (через внутренние структуры недоступно,
-    // поэтому считаем материалы как программ).
-    сцена.traverse((объект) => {
-      const меш = объект as THREE.Mesh & { material?: THREE.Material | THREE.Material[] };
-      if (!меш.material) return;
-      const материалы = Array.isArray(меш.material) ? меш.material : [меш.material];
-      for (const м of материалы) {
-        if (typeof м === 'string' || !м.isMaterial) continue;
-        this.отчёт.всегоПрограмм++;
-        // Программа уже скомпилирована compileAsync — считаем как готovou.
-        this.отчёт.скомпилировано++;
-        if (наПрогресс) наПрогресс(this.отчёт.скомпилировано, this.отчёт.всегоПрограмм);
+    // Отчёт о прогрессе — редкими шагами, а не на каждый материал: каждый
+    // вызов обновляет DOM полосы загрузки, и сотни вызовов подряд давали
+    // сотни синхронных перерисовок в одном кадре.
+    let i = 0;
+    материалы.forEach(() => {
+      i++;
+      this.отчёт.скомпилировано = i;
+      if (наПрогресс && (i % 25 === 0 || i === материалы.size)) {
+        наПрогресс(i, материалы.size);
       }
     });
 
@@ -193,7 +200,7 @@ export class ШейдерКомпилятор {
     рендерер: THREE.WebGLRenderer,
     вершинный: string,
     фрагментный: string,
-    uniforms: Record<string, unknown> = {},
+    uniforms: Record<string, THREE.IUniform> = {},
   ): Promise<THREE.ShaderMaterial> {
     const ключ = ключПрограммы(вершинный, фрагментный);
 
@@ -275,10 +282,16 @@ export class ШейдерКомпилятор {
   async очиститьКэш(): Promise<void> {
     if (!this.база) return;
     return new Promise((resolve) => {
-      const транзакция = this.база!.transaction('программы', 'readwrite');
-      const хранилище = транзакция.objectStore('программы');
-      хранилище.clear();
-      транзакция.oncomplete = () => resolve();
+      try {
+        const транзакция = this.база!.transaction('программы', 'readwrite');
+        const хранилище = транзакция.objectStore('программы');
+        хранилище.clear();
+        транзакция.oncomplete = () => resolve();
+        транзакция.onerror = () => resolve();
+        транзакция.onabort = () => resolve();
+      } catch {
+        resolve();
+      }
     });
   }
 
@@ -288,5 +301,5 @@ export class ШейдерКомпилятор {
   }
 }
 
-// Экспорт 싱글тона
+// Экспорт синглтона
 export const шейдерКомпилятор = new ШейдерКомпилятор();

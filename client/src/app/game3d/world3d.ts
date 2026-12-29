@@ -59,12 +59,11 @@ import { buildTownBuildings, createInteriors, InteriorsHandle, INTERIOR_COLLIDER
 import { DestructibleData, damageDestructible, applyDestructibleVisuals, createBreakEffect } from './destructible';
 import { setTextureAnisotropy } from './textures';
 import { setSurfaceAnisotropy } from './surfaces';
-import { шейдерКомпилятор } from './shaderCompiler';
 import { createNavigator, NavigatorHandle, NavTarget } from './navigator';
 import { chopFor } from './waterWaves';
 import { audio } from '../audio';
 import { session } from '../state';
-import { getSettings, graphicsProfile, updateSettings, type GraphicsLevel } from '../settings';
+import { getSettings, graphicsProfile, GRAPHICS_LEVELS, updateSettings, type GraphicsLevel } from '../settings';
 import { chatVisible } from '../hud';
 
 export interface World3DCallbacks {
@@ -942,6 +941,13 @@ private roll = 0;
     CIV_COLLIDERS.length = 0;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // Диагностику шейдеров — только в дев-режиме. three сам рекомендует
+    // выключать checkShaderErrors в проде: на первом использовании каждой
+    // программы рендерер читает info-log'и шейдеров, а на ANGLE/D3D11 это
+    // лишняя синхронная работа драйвера. Главный же тормоз первого кадра —
+    // не она (замер с выключенной проверкой дал те же ~80 с), а создание
+    // программных вариантов под рендер-цель композера: см. прогрев ниже.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.shadowMap.enabled = true;
@@ -986,7 +992,6 @@ private roll = 0;
     // видно почти вдоль, и с 4 она превращается в мыльную муть там, куда
     // игрок смотрит. Ставим ДО buildTerrain: текстуры создаются там и
     // берут это значение при создании.
-    await шейдерКомпилятор.init();
     setTextureAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
     // §317: то же для настоящих PBR-поверхностей (surfaces.ts). Модуль
     // держит свои текстуры отдельно от процедурных.
@@ -1379,6 +1384,15 @@ private roll = 0;
     // SSR включаем только там, где отражение и правда нужно. Время вызова
     // не случайно: список отражающих собирается обходом готовой сцены.
     this.collectSsrReflectors();
+    // Качество графики применяем ДО прошивки, компиляции шейдеров и первого
+    // кадра. Раньше setGraphics стоял в самом конце init(), уже после
+    // прогрева, и прогрев шёл с настройками рендерера по умолчанию:
+    // SSRPass и UnrealBloomPass создаются включёнными, поэтому даже на
+    // 'low'/'medium'/'good' (где они выключены профилем) первый кадр
+    // компилировал и выполнял SSR с bloom — на RTX 3060 Ti это 79 секунд
+    // одной синхронной задачей и диалог «страница не отвечает». Теперь
+    // профиль применяется до прогрева, и лишние проходы в него не попадают.
+    this.setGraphics(getSettings().graphics);
     // И только теперь прошиваем G-buffer: до этого места сцены ещё нет.
     stageT0 = performance.now();
     this.patchWorldMaterials(true);
@@ -1391,15 +1405,219 @@ private roll = 0;
     // на «Готово» с «страница не отвечает»: вся компиляция ждала его
     // ПОСЛЕ скрытия загрузки.
     await пауза(0.9);
+    // ПРОГОН compileAsync — с привязанной целью композера.
+    //
+    // Программы three зависят от текущей цели рендера: без цели шейдер
+    // компилируется с tone mapping и выходным цветовым пространством,
+    // а в цель композера (G-buffer/RT) — без tone mapping и в рабочем
+    // пространстве. Ключи программ разные, поэтому первый кадр композера
+    // создавал ВТОРОЙ набор из ~124 программ прямо внутри composer.render().
+    // CDP-профиль входа (28.12.2026) показал, что из 183 секунд семплирования
+    // 167 секунд — один gl.getProgramParameter(ACTIVE_UNIFORMS) в конструкторе
+    // WebGLUniforms: на ANGLE/D3D11 запрос к свежеслинкованной программе
+    // синхронно дожидается трансляции GLSL→HLSL, ~1 с на программу. Итог —
+    // 79 секунд одним синхронным таском и «страница не отвечает» на входе.
+    // compileAsync с привязанной RT-целью создаёт эти варианты на прогреве:
+    // трансляция уходит в KHR_parallel_shader_compile и поллинг, а не в кадр.
+    //
+    // Сначала экранный вариант, потом RT: замер показал, что первый кадр
+    // композера всё равно создаёт часть программ не из RT-набора, и с двумя
+    // проходами его синхронный кусок заметно меньше (30 с против 79 с).
     stageT0 = performance.now();
     await this.renderer.compileAsync(this.scene, this.camera);
     stageLog('compileAsync', stageT0);
-    // Прогрев шейдеров с нашим компилятором: кэш в IndexedDB, отчёт о прогрессе.
     stageT0 = performance.now();
-    await шейдерКомпилятор.прогревать(this.scene, this.camera, this.renderer, (загружено, всего) => {
-      onProgress?.(0.97 + (загружено / Math.max(всего, 1)) * 0.02);
-    });
-    stageLog('шейдерКомпилятор.прогревать', stageT0);
+    this.renderer.setRenderTarget(this.composer.renderTarget1);
+    await this.renderer.compileAsync(this.scene, this.camera);
+    stageLog('compileAsync(composer RT)', stageT0);
+
+    // ТЕНЕВЫЕ DEPTH-ПРОГРАММЫ — тем же compileAsync, через временную сцену.
+    //
+    // Карта теней рендерится depth-материалами (MeshDepthMaterial и его
+    // клоны под alphaMap/displacement/customDepthMaterial), и compileAsync
+    // основной сцены их не создаёт: они рождаются в первом рендере теней —
+    // всё ещё внутри прогревочного composer.render(), одним синхронным
+    // куском. Чтобы вынести их из кадра, собираем временную сцену из клонов
+    // кастеров (и получателей при VSM: WebGLShadowMap рендерит в карту теней
+    // также receiveShadow-объекты) с depth-материалами, повторяющими
+    // getDepthMaterial из three, и компилируем её тем же проходом.
+    // Ключ дедупликации — всё, от чего зависит вариант программы: материал,
+    // скиннинг, инстансинг, морфы геометрии.
+    if (this.renderer.shadowMap.enabled) {
+      stageT0 = performance.now();
+      const isVsm = this.renderer.shadowMap.type === THREE.VSMShadowMap;
+      const shadowSideBySide: Record<number, THREE.Side> = {
+        [THREE.FrontSide]: THREE.BackSide,
+        [THREE.BackSide]: THREE.FrontSide,
+        [THREE.DoubleSide]: THREE.DoubleSide,
+      };
+      const depthScene = new THREE.Scene();
+      const seenDepth = new Set<string>();
+      const createdDepth: THREE.Material[] = [];
+      const depthFor = (
+        object: THREE.Mesh,
+        material: THREE.Material,
+      ): THREE.Material => {
+        const custom = (object as THREE.Mesh & { customDepthMaterial?: THREE.Material })
+          .customDepthMaterial;
+        if (custom) return custom;
+        const m = material as THREE.MeshStandardMaterial;
+        const morphKey = Object.keys(object.geometry.morphAttributes ?? {}).sort().join(',');
+        const key = [
+          material.uuid,
+          (object as THREE.Mesh & { isSkinnedMesh?: boolean }).isSkinnedMesh ? 'skin' : '',
+          (object as THREE.InstancedMesh).isInstancedMesh ? 'inst' : '',
+          morphKey,
+        ].join('|');
+        if (seenDepth.has(key)) return createdDepth.find((d) => (d as THREE.Material & { userData: { k?: string } }).userData.k === key) as THREE.Material;
+        const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+        depth.map = m.map ?? null;
+        depth.alphaMap = m.alphaMap ?? null;
+        depth.alphaTest = m.alphaToCoverage ? 0.5 : m.alphaTest;
+        if (m.displacementMap) {
+          depth.displacementMap = m.displacementMap;
+          depth.displacementScale = m.displacementScale;
+          depth.displacementBias = m.displacementBias;
+        }
+        depth.side = m.shadowSide !== null && m.shadowSide !== undefined
+          ? m.shadowSide
+          : isVsm ? m.side : (shadowSideBySide[m.side] ?? THREE.DoubleSide);
+        depth.wireframe = m.wireframe;
+        (depth as THREE.Material & { userData: Record<string, unknown> }).userData.k = key;
+        seenDepth.add(key);
+        createdDepth.push(depth);
+        return depth;
+      };
+      this.scene.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        if (!mesh.castShadow && !(isVsm && mesh.receiveShadow)) return;
+        const clone = mesh.clone();
+        clone.castShadow = false;
+        clone.receiveShadow = false;
+        const material = mesh.material as THREE.Material | THREE.Material[];
+        clone.material = Array.isArray(material)
+          ? material.map((m) => depthFor(mesh, m))
+          : depthFor(mesh, material);
+        depthScene.add(clone);
+      });
+      await this.renderer.compileAsync(depthScene, this.camera);
+      // createdDepth НЕ диспоузим: dispose материала освобождает его
+      // программу из кэша, и предкомпиляция теряла бы смысл. Сами материалы
+      // после init никто не держит — GC соберёт, программы останутся в кэше.
+      stageLog('compileAsync(shadow depth)', stageT0);
+    }
+
+    // ЧАНКОВЫЙ ПРОГРЕВ КАДРА: программы compileAsync созданы, но текстуры
+    // загружаются в GPU только при первом отрисовывании меша, а теневые
+    // blur-проходы и материалы самих пассов (AO, Output) рождаются лишь в
+    // первом кадре композера. Всё это раньше падало одним синхронным куском
+    // в composer.render() — после двух compileAsync там оставалось ~35 с при
+    // всего 18 новых программах: остальное - загрузки текстур. Поэтому
+    // прогреваем по группам мешей: показали группу, отрисовали в RT-цель
+    // (теням тоже достаётся только эта группа), уступили экран. Размер
+    // группы уменьшается, если отрисовка группы заняла больше 2,5 с.
+    // Видимость восстанавливаем в finally: выход по «поколение сменилось»
+    // не должен оставлять мир наполовину скрытым.
+    const уступка = (): Promise<void> => пауза(0);
+    stageT0 = performance.now();
+    {
+      const меши: THREE.Mesh[] = [];
+      this.scene.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.isMesh) меши.push(mesh);
+      });
+      const былаВидимость = new Map<THREE.Mesh, boolean>();
+      for (const mesh of меши) {
+        былаВидимость.set(mesh, mesh.visible);
+        mesh.visible = false;
+      }
+      // Теневую карту на время чанков не рендерим: каждый чанк иначе платит
+      // полный проход теней с VSM-blur, и десятки таких проходов упираются
+      // в очередь GPU — JS встаёт на её дренаж (замер: рендер сцены в
+      // DeferredPass после чанков занимал 27 с при том, что сам по себе —
+      // 47 мс). Результат чанков выбрасывается, тени им не нужны; depth-
+      // программы уже предкомпилированы временной сценой выше, а blur-
+      // программы теней создаст первый настоящий кадр.
+      const былаАвтоТень = this.renderer.shadowMap.autoUpdate;
+      this.renderer.shadowMap.autoUpdate = false;
+      // Цель 1×1: чанкам нужен только первый показ мешей (загрузка текстур и
+      // остаточные программы), а не картинка. Полноразмерные чанки забивали
+      // очередь GPU десятками кадров подряд — и следующий настоящий рендер
+      // вставал на её дренаж (замер: 33 с в DeferredPass при 59 мс у такого
+      // же изолированного рендера). В 1×1 фрагментной работы почти нет.
+      // Цель чанков — MRT 1×1 с форматами G-buffer (4×HalfFloat + глубина):
+      // второй рендер в настоящую MRT-цель G-buffer в ANGLE/D3D11 занимает
+      // ~34 с (ленивая сборка PSO конвейера), и чанки с той же сигнатурой
+      // цели распределяют эту сборку по группам вместо одного куска в кадре.
+      const чанкЦель = new THREE.WebGLRenderTarget(1, 1, {
+        count: 4,
+        type: THREE.HalfFloatType,
+        depthBuffer: true,
+        stencilBuffer: false,
+      });
+      try {
+        let начало = 0;
+        let размерГруппы = 160;
+        while (начало < меши.length) {
+          const группа = меши.slice(начало, начало + размерГруппы);
+          for (const mesh of группа) mesh.visible = true;
+          const tГруппы = performance.now();
+          this.renderer.setRenderTarget(чанкЦель);
+          this.renderer.render(this.scene, this.camera);
+          const заняла = performance.now() - tГруппы;
+          for (const mesh of группа) mesh.visible = false;
+          начало += группа.length;
+          if (заняла > 2500 && размерГруппы > 30) размерГруппы = Math.max(30, Math.floor(размерГруппы / 2));
+          onProgress?.(0.9 + 0.07 * (начало / Math.max(меши.length, 1)));
+          await уступка();
+        }
+      } finally {
+        this.renderer.shadowMap.autoUpdate = былаАвтоТень;
+        this.renderer.setRenderTarget(null);
+        чанкЦель.dispose();
+        for (const mesh of меши) mesh.visible = былаВидимость.get(mesh) ?? true;
+      }
+      stageLog('chunked warmup renders', stageT0);
+    }
+    this.renderer.setRenderTarget(null);
+
+    // ПРОХОДЫ КОМПОЗЕРА ПО ОДНОМУ: их материалы (AO, блум, SSR-набор,
+    // Output) создаются при первом вызове pass.render. Вызываем каждый
+    // включённый проход один раз с уступкой между ними, чтобы ни один не
+    // создал свои программы синхронным куском в финальном кадре. Буферы
+    // здесь не важны — результат выбрасывается, финальный кадр ниже
+    // перерисует всё честно.
+    // AO греем ДО пассов отдельным вызовом: его материалы (основной и blur)
+    // создаются при первом ao.render, и это дешевле держать вне общего
+    // пасса. Рендер сцены в MRT-цель G-buffer здесь не греем: чанки выше
+    // идут в MRT-цель 1×1 с теми же форматами, а сам DeferredPass честно
+    // отрендерится в цикле пассов ниже.
+    if (this.deferred) {
+      const deferred = this.deferred;
+      stageT0 = performance.now();
+      deferred.ao.render(
+        this.renderer,
+        deferred.gbuffer.channel(2),
+        deferred.gbuffer.depthTexture,
+        this.camera,
+        deferred.gbuffer.aoTarget,
+      );
+      stageLog('deferred AO warmup', stageT0);
+      await уступка();
+    }
+
+    stageT0 = performance.now();
+    for (const [i, pass] of this.composer.passes.entries()) {
+      if (!pass.enabled) continue;
+      const tПасса = performance.now();
+      const программДо = this.renderer.info.programs?.length ?? -1;
+      pass.render(this.renderer, this.composer.writeBuffer, this.composer.readBuffer, 0, false);
+      stageLog(`composer pass #${i} (+${(this.renderer.info.programs?.length ?? -1) - программДо} programs)`, tПасса);
+      await уступка();
+    }
+    stageLog('composer passes warmup', stageT0);
+
     onProgress?.(0.97);
     stageT0 = performance.now();
     this.composer.render();
@@ -1486,8 +1704,6 @@ private roll = 0;
     this.ro = new ResizeObserver(() => this.onResize());
     this.ro.observe(container);
 
-    // Качество графики — из сохранённых настроек
-    this.setGraphics(getSettings().graphics);
   }
 
   /**
@@ -3484,9 +3700,12 @@ if (isMe && moving) {
       this.fpsWindowStart = nowFps;
       const slowFor3 = this.fpsWindows.length === 3 && this.fpsWindows.every((f) => f < 22);
       const cur = getSettings().graphics;
-      const canDrop = cur !== 'low' && !(cur === 'medium');
+      // Шаг вниз на одну ступень: раньше medium вообще не мог опуститься
+      // (условие !(cur === 'medium') его исключало), а high прыгал сразу в low.
+      const canDrop = cur !== 'low';
       if (slowFor3 && canDrop && nowFps - this.fpsLastDrop > 30000) {
-        const next: GraphicsLevel = cur === 'good' ? 'medium' : 'low';
+        const idx = GRAPHICS_LEVELS.indexOf(cur);
+        const next: GraphicsLevel = GRAPHICS_LEVELS[Math.max(0, idx - 1)];
         console.debug('[world3d.fpswatch]', `slow ${this.fpsWindows.join('/')} fps — dropping ${cur} -> ${next}`);
         this.fpsLastDrop = nowFps;
         updateSettings({ graphics: next });

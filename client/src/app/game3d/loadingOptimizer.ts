@@ -9,8 +9,6 @@
 //  * отмена загрузки при выходе из мира.
 // Интегрируется с существующим showLoading/markLoading в world.ts.
 
-import * as THREE from 'three';
-
 type Прогресс = (процент: number, этап: string) => void;
 
 const КЭШ_ИМЯ = 'eos-assets-cache';
@@ -60,28 +58,45 @@ export class ОптимизаторЗагрузки {
   private база: IDBDatabase | null = null;
   private отменено = false;
 
-  /** Инициализирует кэш IndexedDB. */
+  /**
+   * Инициализирует кэш IndexedDB. Никогда не «зависает»: при onblocked,
+   * ошибке или таймауте просто остаёмся без кэша.
+   */
   async init(): Promise<void> {
     if (typeof indexedDB === 'undefined') {
       this.база = null;
       return;
     }
-    return new Promise((resolve, reject) => {
-      const запрос = indexedDB.open(КЭШ_ИМЯ, КЭШ_ВЕРСИЯ);
-      запрос.onupgradeneeded = () => {
-        const база = запрос.result;
-        if (!база.objectStoreNames.contains('ресурсы')) {
-          база.createObjectStore('ресурсы', { keyPath: 'ключ' });
-        }
-      };
-      запрос.onsuccess = () => {
-        this.база = запрос.result;
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = (db: IDBDatabase | null): void => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        this.база = db;
         resolve();
       };
-      запрос.onerror = () => {
-        this.база = null;
-        resolve();
-      };
+      const timer = setTimeout(() => finish(null), 2000);
+      try {
+        const запрос = indexedDB.open(КЭШ_ИМЯ, КЭШ_ВЕРСИЯ);
+        запрос.onupgradeneeded = () => {
+          const база = запрос.result;
+          if (!база.objectStoreNames.contains('ресурсы')) {
+            база.createObjectStore('ресурсы', { keyPath: 'ключ' });
+          }
+        };
+        запрос.onsuccess = () => {
+          if (done) {
+            запрос.result.close();
+            return;
+          }
+          finish(запрос.result);
+        };
+        запрос.onerror = () => finish(null);
+        запрос.onblocked = () => finish(null);
+      } catch {
+        finish(null);
+      }
     });
   }
 
@@ -145,7 +160,7 @@ export class ОптимизаторЗагрузки {
         this.загруженоРесурсов++;
 
         // Сохраняем в кэш (критичные ресурсы — всегда, некритичные — если есть место).
-        if (ресурс.критический) {
+        if (ресурс.критический && база) {
           await this.записатьВКэш(база, ресурс, данные);
         }
 
@@ -184,7 +199,7 @@ export class ОптимизаторЗагрузки {
   /** Получить загруженные данные ресурса по ключу. */
   получить<Т = unknown>(ключ: string): Т | null {
     const состояние = this.состояния.get(ключ);
-    if (!состояние || состояние.статус !== 'загружен' && состояние.статус !== 'изКэша') {
+    if (!состояние || (состояние.статус !== 'загружен' && состояние.статус !== 'изКэша')) {
       return null;
     }
     return состояние.данные as Т;
@@ -243,16 +258,22 @@ export class ОптимизаторЗагрузки {
     данные: unknown,
   ): Promise<void> {
     return new Promise((resolve) => {
-      const транзакция = база.transaction('ресурсы', 'readwrite');
-      const хранилище = транзакция.objectStore('ресурсы');
-      хранилище.put({
-        ключ: ресурс.ключ,
-        url: ресурс.url,
-        тип: ресурс.тип,
-        данные: JSON.stringify(данные),
-        время: Date.now(),
-      });
-      транзакция.oncomplete = () => resolve();
+      try {
+        const транзакция = база.transaction('ресурсы', 'readwrite');
+        const хранилище = транзакция.objectStore('ресурсы');
+        хранилище.put({
+          ключ: ресурс.ключ,
+          url: ресурс.url,
+          тип: ресурс.тип,
+          данные: JSON.stringify(данные),
+          время: Date.now(),
+        });
+        транзакция.oncomplete = () => resolve();
+        транзакция.onerror = () => resolve();
+        транзакция.onabort = () => resolve();
+      } catch {
+        resolve();
+      }
     });
   }
 
@@ -298,5 +319,5 @@ export class ОптимизаторЗагрузки {
   }
 }
 
-// Экспорт 싱글тона
+// Экспорт синглтона
 export const оптимизаторЗагрузки = new ОптимизаторЗагрузки();
