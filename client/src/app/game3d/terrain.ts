@@ -5799,7 +5799,7 @@ export function buildSettlements(scene: THREE.Scene): { x: number; y: number; z:
     const toLake = Math.atan2(LAKE.x - PORT.x, LAKE.z - PORT.z);
     const pier = new THREE.Group();
     for (let i = 0; i < 6; i++) {
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 1.6), MAT.wood);
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 2.05), MAT.wood);
       // Настил идёт по склону к воде: высота каждой доски — по грунту в
       // её мировой точке, иначе дальние доски висят или тонут (пирс на
       // скриншоте владельца «полунакопан» вместе с домами).
@@ -9630,7 +9630,7 @@ export function buildVillageForge(scene: THREE.Scene): void {
 // сбоку проёма, проход 4 м между коллайдерами. База модели на нуле —
 // подъём не нужен. Текстура проверена рендером с ambient (без него EEVEE
 // даёт чёрный кадр и врёт про материал).
-export const FORT_BASTIONS = { z: -677, dx: 10, r: 8 } as const;
+export const FORT_BASTIONS = { z: -685, dx: 10, r: 8 } as const;
 
 export function buildFortBastions(scene: THREE.Scene): void {
   for (const сторона of [-1, 1]) {
@@ -9642,14 +9642,22 @@ export function buildFortBastions(scene: THREE.Scene): void {
       const бастион = модель.clone();
       // Бастионы стоят на гребне у ворот: склон за гребнем падает, и с
       // нижней стороны основание 16-метровой башни «висело» в воздухе
-      // (жалоба владельца). Заглубляем на 1,6 м по минимуму грунта в
-      // пятне — снизу зазора не остаётся ни с одной стороны.
+      // (жалоба владельца, дважды). Одного заглубления мало: на крутом
+      // склоне склон уходит из-под дальнего угла раньше, чем заглубление
+      // его догоняет. Под башню — каменный цоколь-фундамент 17×5×17 м,
+      // верх перекрывает подошву башни, низ уходит в склон с любой
+      // стороны; сама башня садится на минимум грунта пятна минус 0,4 м.
       const низ = Math.min(
         groundHeight(px - 6, pz - 6), groundHeight(px + 6, pz - 6),
         groundHeight(px - 6, pz + 6), groundHeight(px + 6, pz + 6),
         groundHeight(px, pz),
       );
-      бастион.position.set(px, низ - 1.6, pz);
+      const цоколь = new THREE.Mesh(new THREE.BoxGeometry(17.4, 5, 17.4), MAT.stone);
+      цоколь.position.set(px, низ - 1.2, pz);
+      цоколь.castShadow = true;
+      цоколь.receiveShadow = true;
+      scene.add(цоколь);
+      бастион.position.set(px, низ - 0.4, pz);
       бастион.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
