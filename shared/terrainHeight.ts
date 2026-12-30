@@ -198,10 +198,14 @@ export function terrainHeight(x: number, z: number): number {
   // Плоские площадки: город, возрождение, лагерь, поселения
   h = flatten(h, x, z, CITY.x, CITY.z, 150, 0.4); // плато накрывает кольцо стены (r=116)
   h = flatten(h, x, z, 0, 0, 26, 0.4); // уровень = базе города: иначе у ворот земля ниже и город «висит»
-  h = flatten(h, x, z, CAMP.x, CAMP.z, 22, h * 0.35 + 0.3);
+  h = flatten(h, x, z, CAMP.x, CAMP.z, 30, h * 0.35 + 0.3);
   h = flatten(h, x, z, PORT.x, PORT.z, PORT.radius, PORT.level);
-  h = flatten(h, x, z, CARAVANSERAI.x, CARAVANSERAI.z, CARAVANSERAI.radius, CARAVANSERAI.level);
-  h = flatten(h, x, z, VILLAGE.x, VILLAGE.z, VILLAGE.radius, VILLAGE.level);
+  // Радиусы выравнивания шире самих констант поселений (§399 аудит):
+  // flatten держит ровную землю только в центральных 55% радиуса, а
+  // застройка караван-сарая (стены ±14 м, углы 19,8 м) и поля деревни
+  // (x −14…−6) упирались в край плато и садились на склон.
+  h = flatten(h, x, z, CARAVANSERAI.x, CARAVANSERAI.z, 44, CARAVANSERAI.level);
+  h = flatten(h, x, z, VILLAGE.x, VILLAGE.z, 34, VILLAGE.level);
   h = flatten(h, x, z, FORT.x, FORT.z, FORT.radius, FORT.level);
   // Площадки городов регионов. Радиус вдвое больше городского не из вкуса:
   // flatten() держит ровную землю только в центральных 55% своего радиуса,
