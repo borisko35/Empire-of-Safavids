@@ -2244,8 +2244,10 @@ if (dCity < СТЕНА_НАРУЖНАЯ || dSpawn < 14) continue;
   const grassVariants = ['grass-tuft-1', 'grass-tuft-2', 'grass-tuft-3'];
   const grassPoints: ТочкаПоля[][] = [[], [], []];
   tufts.forEach((s, idx) => {
+    const k = 0.45 + rng() * 0.55;
     grassPoints[idx % grassPoints.length].push({
-      x: s.x, z: s.z, y: s.h, k: 0.45 + rng() * 0.55, ry: rng() * Math.PI * 2,
+      // Заглубление по размеру: пучок на склоне иначе висит нижним краем.
+      x: s.x, z: s.z, y: s.h - k * 0.22, k, ry: rng() * Math.PI * 2,
       tint: new THREE.Color().setHSL(0.24 + rng() * 0.05, 0.3, 0.75 + rng() * 0.2),
     });
   });
@@ -2255,8 +2257,9 @@ if (dCity < СТЕНА_НАРУЖНАЯ || dSpawn < 14) continue;
   const flowerVariants = ['flower-1', 'flower-2', 'flower-3', 'flower-4'];
   const flowerPoints: ТочкаПоля[][] = [[], [], [], []];
   flowers.forEach((s, idx) => {
+    const k = 0.3 + rng() * 0.3;
     flowerPoints[idx % flowerPoints.length].push({
-      x: s.x, z: s.z, y: s.h, k: 0.3 + rng() * 0.3, ry: rng() * Math.PI * 2,
+      x: s.x, z: s.z, y: s.h - k * 0.25, k, ry: rng() * Math.PI * 2,
     });
   });
   flowerVariants.forEach((имя, i) => decorПоле(scene, имя, flowerPoints[i]));
@@ -2266,8 +2269,9 @@ if (dCity < СТЕНА_НАРУЖНАЯ || dSpawn < 14) continue;
   const brushVariants = ['bush-1', 'bush-2'];
   const brushPoints: ТочкаПоля[][] = [[], []];
   brushes.forEach((s, idx) => {
+    const k = 0.9 + rng() * 1.0;
     brushPoints[idx % brushPoints.length].push({
-      x: s.x, z: s.z, y: s.h - 0.08, k: 0.9 + rng() * 1.0, ry: rng() * Math.PI * 2,
+      x: s.x, z: s.z, y: s.h - 0.08 - k * 0.15, k, ry: rng() * Math.PI * 2,
       tint: new THREE.Color().setHSL(0.11, 0.28, 0.62 + rng() * 0.12),
     });
   });
@@ -2277,8 +2281,9 @@ if (dCity < СТЕНА_НАРУЖНАЯ || dSpawn < 14) continue;
   const pineVariants = ['pine-1', 'pine-2', 'pine-3'];
   const pinePoints: ТочкаПоля[][] = [[], [], []];
   pines.forEach((s, idx) => {
+    const k = 3.8 + rng() * 2.6;
     pinePoints[idx % pinePoints.length].push({
-      x: s.x, z: s.z, y: s.h - 0.1, k: 3.8 + rng() * 2.6, ry: rng() * Math.PI * 2,
+      x: s.x, z: s.z, y: s.h - 0.1 - k * 0.06, k, ry: rng() * Math.PI * 2,
       наклон: (rng() - 0.5) * 0.09,
       tint: new THREE.Color().setHSL(0.3 + rng() * 0.04, 0.25, 0.68 + rng() * 0.16),
     });
