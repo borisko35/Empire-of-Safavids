@@ -2145,10 +2145,12 @@ if (dCity < СТЕНА_НАРУЖНАЯ || dSpawn < 14) continue;
     };
     if (cypress) {
       // Кипарис в источнике тринадцатиметровый: после нормализации k — метры.
-      точка.k = 5.5 + rng() * 3.5;
+      // Потолок 5,7 м ≈ 3 роста персонажа: деревья выше читаются чужими
+      // великанами рядом с домами той же улицы.
+      точка.k = 4.4 + rng() * 1.3;
       кипарисы.push(точка);
     } else {
-      точка.k = 4.5 + rng() * 3.5;
+      точка.k = 4.0 + rng() * 1.4;
       платаны[Math.floor(rng() * платаны.length)].push(точка);
     }
     // Коллайдеры деревьев (стволы)
@@ -5720,12 +5722,14 @@ export function buildSettlements(scene: THREE.Scene): { x: number; y: number; z:
     }
     for (let i = 0; i < 3; i++) {
       const house = new THREE.Group();
-      const w = 4 + rng() * 2, h = 3 + rng();
+      // Стены 3,5–4,3 м, с крышей 5,1–5,9 м (2,7–3,1 роста персонажа) —
+      // тот же ряд, что у деревни и городских домов, не приземистые коробки.
+      const w = 4 + rng() * 2, h = 3.5 + rng() * 0.8;
       // Белёные стены + синий купол — приморский стиль
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * 0.9), MAT.white);
       body.position.y = h / 2; body.castShadow = true; body.receiveShadow = true;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.8, 1.6, 4), MAT.clothTeal);
-      roof.position.y = h + 0.8; roof.rotation.y = Math.PI / 4;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.7, 1.9, 4), MAT.clothTeal);
+      roof.position.y = h + 0.95; roof.rotation.y = Math.PI / 4;
       house.add(body, roof);
       if (i === 0) {
         const dome = new THREE.Mesh(onionDomeGeometry(1.1, 1.7, 12), MAT.tealDome);
@@ -6201,11 +6205,14 @@ export function buildSettlements(scene: THREE.Scene): { x: number; y: number; z:
     g.position.set(VILLAGE.x, groundHeight(VILLAGE.x, VILLAGE.z), VILLAGE.z);
     for (let i = 0; i < 4; i++) {
       const house = new THREE.Group();
-      const w = 4.4 + rng() * 1.5, h = 3 + rng();
+      // Стены 3,8–4,7 м (≈2–2,5 роста персонажа 1,9 м), с крышей 5,8–6,7 м.
+      // Было h=3+1 и крыша радиусом w*0,85: дом читался приземистым сараем
+      // рядом с персонажем — широкая крыша съедала пропорцию стен.
+      const w = 4.4 + rng() * 1.5, h = 3.8 + rng() * 0.9;
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * 0.85), MAT.wood);
       body.position.y = h / 2; body.castShadow = true; body.receiveShadow = true;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.85, 2, 4), MAT.trunk);
-      roof.position.y = h + 1; roof.rotation.y = Math.PI / 4;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.68, 2.2, 4), MAT.trunk);
+      roof.position.y = h + 1.1; roof.rotation.y = Math.PI / 4;
       house.add(body, roof);
       // Бадгиры над двумя домами — сельский силуэт
       if (i % 2 === 0) badgir(house, w * 0.28, -w * 0.2, h, 1.6);
@@ -9130,7 +9137,7 @@ export function buildSettlements(scene: THREE.Scene): { x: number; y: number; z:
 //
 // Площадка замерена: сухо, размах 0.2–0.3, вне домов (кольцо r=10) и полей.
 // Загрузка асинхронная: нет файла — деревня стоит без аркады, игра не падает.
-export const AQUEDUCT = { x: VILLAGE.x + 20, z: VILLAGE.z - 2, count: 5, step: 1.0 };
+export const AQUEDUCT = { x: VILLAGE.x + 20, z: VILLAGE.z - 2, count: 5, step: 5.5 };
 const AQUEDUCT_MODEL = 'decor/aqueduct-seg.glb';
 
 /**
@@ -9506,13 +9513,21 @@ export function buildAqueduct(scene: THREE.Scene): void {
   for (let i = 0; i < AQUEDUCT.count; i++) {
     const px = AQUEDUCT.x + (i - (AQUEDUCT.count - 1) / 2) * AQUEDUCT.step;
     const pz = AQUEDUCT.z;
-    // Аркада — стена: пролезть между сегментами нельзя, это завал, а не ворота.
-    addCollider(px, pz, 0.9);
     void loadDecorModel(AQUEDUCT_MODEL).then((модель) => {
       if (!модель) return;
       const seg = модель.clone();
-      seg.position.set(px, groundHeight(px, pz), pz);
+      // Модель сегмента в файле 0,98×0,75×0,37 м — в мире она стояла
+      // игрушечной оградкой у ног персонажа. Нормализуем сегмент к высоте
+      // 4,6 м (2,4 роста): аркада снова аркада, а не бордюр. Коллайдер —
+      // после масштаба, по фактической ширине сегмента.
+      seg.updateMatrixWorld(true);
+      const габариты = new THREE.Box3().setFromObject(seg);
+      const высота = габариты.max.y - габариты.min.y;
+      const k = высота > 0.001 ? 4.6 / высота : 1;
+      seg.scale.setScalar(k);
+      seg.position.set(px, groundHeight(px, pz) - габариты.min.y * k, pz);
       seg.rotation.y = 0.08 * (i % 2 === 0 ? 1 : -1);
+      addCollider(px, pz, Math.max(1.2, (габариты.max.x - габариты.min.x) * k * 0.42));
       if (i === AQUEDUCT.count - 1) {
         // Последний сегмент осел: руина читается осадкой, а не ровным рядом.
         seg.rotation.z = 0.1;
@@ -9959,7 +9974,16 @@ export function buildOaks(scene: THREE.Scene): void {
     void loadDecorModel('decor/oak.glb').then((модель) => {
       if (!модель) return;
       const дерево = модель.clone();
-      дерево.position.set(дуб.x, groundHeight(дуб.x, дуб.z), дуб.z);
+      // Дуб в файле 11,2 м — почти шестикратный рост персонажа, выбивался
+      // из ряда остальных деревьев (4,5–8 м рассева). Нормализуем к
+      // 5,2–6,2 м по месту: 2,7–3,3 роста, как вся роща вокруг.
+      дерево.updateMatrixWorld(true);
+      const габариты = new THREE.Box3().setFromObject(дерево);
+      const высота = габариты.max.y - габариты.min.y;
+      const цель = 5.2 + (Math.abs(Math.sin(дуб.x * 12.9898 + дуб.z * 78.233)) % 1) * 1.2;
+      const k = высота > 0.001 ? цель / высота : 1;
+      дерево.scale.setScalar(k);
+      дерево.position.set(дуб.x, groundHeight(дуб.x, дуб.z) - габариты.min.y * k, дуб.z);
       дерево.rotation.y = дуб.ry;
       дерево.traverse((o) => {
         const m = o as THREE.Mesh;

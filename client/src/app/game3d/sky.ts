@@ -76,7 +76,7 @@ export function createSky(scene: THREE.Scene): SkyHandle {
 
   // ── Солнце с ореолом ──
   const sun = new THREE.Mesh(
-    new THREE.SphereGeometry(34, 20, 16),
+    new THREE.SphereGeometry(46, 20, 16),
     new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false }),
   );
   const glowCanvas = document.createElement('canvas');
@@ -96,21 +96,21 @@ export function createSky(scene: THREE.Scene): SkyHandle {
   // стоял спиной к солнцу и тонул в белом пятне, которого не было видно.
   // Солнечный диск уменьшен, ореол стал заметно скромнее — засветки больше
   // нет, а закат всё ещё светится.
-  sunGlow.scale.set(190, 190, 1);
+  sunGlow.scale.set(280, 280, 1);
   const sunGroup = new THREE.Group();
   sunGroup.add(sun, sunGlow);
   scene.add(sunGroup);
 
   // ── Луна ──
   const moon = new THREE.Mesh(
-    new THREE.SphereGeometry(22, 20, 16),
+    new THREE.SphereGeometry(30, 20, 16),
     new THREE.MeshBasicMaterial({ color: 0xe6ebf4, fog: false }),
   );
   const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTex, transparent: true, opacity: 0.45, depthWrite: false, fog: false,
     color: 0xbccbe8,
   }));
-  moonGlow.scale.set(180, 180, 1);
+  moonGlow.scale.set(240, 240, 1);
   const moonGroup = new THREE.Group();
   moonGroup.add(moon, moonGlow);
   scene.add(moonGroup);
@@ -129,7 +129,7 @@ export function createSky(scene: THREE.Scene): SkyHandle {
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   const starMat = new THREE.PointsMaterial({
-    color: 0xdfe8ff, size: 2.1, sizeAttenuation: false,
+    color: 0xdfe8ff, size: 3.0, sizeAttenuation: false,
     transparent: true, opacity: 0, fog: false, depthWrite: false,
   });
   const stars = new THREE.Points(starGeo, starMat);
@@ -278,7 +278,7 @@ export function createSky(scene: THREE.Scene): SkyHandle {
     // Солнце и луна тускнеют за тучами
     const glowDim = 1 - overcastK * 0.75;
     (sunGlow.material as THREE.SpriteMaterial).opacity = 0.9 * glowDim;
-    (moonGlow.material as THREE.SpriteMaterial).opacity = 0.45 * glowDim;
+    (moonGlow.material as THREE.SpriteMaterial).opacity = 0.6 * glowDim;
 
     // Дрейф и вид облаков — от погоды
     const nightK = Math.min(1, Math.max(0, -e * 2.4));
