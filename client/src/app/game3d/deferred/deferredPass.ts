@@ -165,8 +165,8 @@ export class DeferredPass extends Pass {
    *
    * Повторный вызов безопасен: уже прошитые материалы пропускаются.
    */
-  patch(scene: THREE.Object3D = this.scene): PatchReport {
-    this.patchReport = patchScene(scene, this.gbuffer.aoTexture, this.aoInvRes);
+  patch(scene: THREE.Object3D = this.scene, новые?: Set<THREE.Material>): PatchReport {
+    this.patchReport = patchScene(scene, this.gbuffer.aoTexture, this.aoInvRes, новые);
     return this.patchReport;
   }
 

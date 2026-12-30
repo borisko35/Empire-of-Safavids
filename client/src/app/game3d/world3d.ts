@@ -493,6 +493,11 @@ export class World3D {
   private lastInCity = false;
   /** Накопитель времени до следующего поиска новых materials для G-buffer. */
   private patchTimer = 0;
+  /** Материалы, впервые прошитые после входа: их программы прогревает фон. */
+  private очередьНовыхМатериалов = new Set<THREE.Material>();
+  private прогревНовыхИдёт = false;
+  /** Накопитель до пересчёта активных фонарей (§398). */
+  private фонарьTimer = 0;
 
   // ── FPS-сторож (жалоба владельца 7.11.2026: «FPS слишком низкий») ──
   //
@@ -864,9 +869,46 @@ private roll = 0;
    * ПОЧЕМУ ПОВТОРЯЕТСЯ. Модели приходят позже постройки: персонаж игрока,
    * монстры, лошади, караваны. Прошивка нового материала компилирует шейдер,
    * поэтому поиск идёт раз в ПЕРИОД_ПРОШИВКИ секунд, а не в каждом кадре.
+   *
+   * НОВЫЕ МАТЕРИАЛЫ ПРОГРЕВАЮТСЯ ФОНОМ (§398). Сама прошивка шейдер не
+   * компилирует: программа рождается при первом рендере меша, и если это
+   * живой кадр — игрок платит ~1 с на программу синхронно (CDP-профиль
+   * после входа: 109 с из 113 — getProgramParameter в кадре, диалог
+   * «страница не отвечает» уже в игре). Поэтому впервые прошитые материалы
+   * уходят в очередь, а прогревНовыхМатериалов рендерит их меши чанками
+   * в цель 1×1 между кадрами (§398 entry warmup тем же приёмом).
    */
+  /**
+   * Активны только ЛИМИТ_ФОНАРЕЙ ближайших к точке точечных источников
+   * (§398). В мире их ~85 ( torches + lamps), и каждый материал сцены
+   * тащит их всех в шейдер: NUM_POINT_LIGHTS разворачивается в огромный
+   * фрагментный код, и ANGLE/D3D11 переводит такой шейдер секундами —
+   * именно это ело вход и первые минуты игры (профиль: 93–167 с
+   * getProgramParameter). Дальность света фонарей 16–26 м, поэтому
+   * видимые источники дальше ближайших двенадцати на картинку не влияют
+   * (прецедент уже был: вода берёт ближайшие восемь, §256). Видимых ровно
+   * ЛИМИТ_ФОНАРЕЙ всегда — число в шейдере постоянно, программы не
+   * плодятся при движении игрока. Источники вне пула (фонари повозок,
+   * свечения ригов) лимитом не накрыты и меняют счётчик как раньше.
+   */
+  private обновитьАктивныеФонари(cx: number, cz: number): void {
+    const ЛИМИТ = 12;
+    const пул: THREE.PointLight[] = [];
+    for (const t of this.torches) пул.push(t.light);
+    for (const l of this.lamps) пул.push(l.light);
+    if (пул.length <= ЛИМИТ) return;
+    const scored = пул.map((light) => {
+      const dx = light.position.x - cx;
+      const dz = light.position.z - cz;
+      return { light, d2: dx * dx + dz * dz };
+    });
+    scored.sort((a, b) => a.d2 - b.d2);
+    for (let i = 0; i < scored.length; i++) scored[i].light.visible = i < ЛИМИТ;
+  }
+
   private patchWorldMaterials(_first?: boolean): void {
-    const отчёт = this.deferred.patch(this.scene);
+    const новые = _first ? undefined : new Set<THREE.Material>();
+    const отчёт = this.deferred.patch(this.scene, новые);
     // Сравниваем с прошлым отчётом — логируем только при изменении
     const изменилось = this.previousReport === null ||
       this.previousReport.прошито !== отчёт.прошито ||
@@ -890,6 +932,106 @@ private roll = 0;
       }
     }
     this.previousReport = { прошито: отчёт.прошито, всего: отчёт.всего, мимо: отчёт.мимо };
+    if (новые && новые.size > 0) {
+      for (const m of новые) this.очередьНовыхМатериалов.add(m);
+      void this.прогреватьНовыеМатериалы().catch(() => { /* мир ушёл: тихо */ });
+    }
+  }
+
+  /**
+   * Фоновая компиляция программ впервые прошитых материалов (§398).
+   * Очередь разбирается партиями: для каждой партии — карта
+   * «материал → его меши» одним обходом сцены, затем меши рендерятся
+   * группами в MRT-цель 1×1 (форматы G-buffer: те же программы, что в
+   * живом кадре) с уступкой экрану между группами. Размер группы
+   * подстраивается под время рендера: задача — ни один кусок не держать
+   * поток дольше ~1,5 с. Теневая карта на время прогрева выключена
+   * (результат 1×1 рендеров выбрасывается), каждый кадр между уступами
+   * рендерит мир как обычно - игрок прогрева не видит.
+   */
+  private async прогреватьНовыеМатериалы(): Promise<void> {
+    if (this.прогревНовыхИдёт || !this.renderer || !this.scene || !this.camera) return;
+    this.прогревНовыхИдёт = true;
+    const поколение = this.initПоколение;
+    const цель = new THREE.WebGLRenderTarget(1, 1, {
+      count: 4,
+      type: THREE.HalfFloatType,
+      depthBuffer: true,
+      stencilBuffer: false,
+    });
+    const былаАвтоТень = this.renderer.shadowMap.autoUpdate;
+    this.renderer.shadowMap.autoUpdate = false;
+    const скрытые = new Map<THREE.Mesh, boolean>();
+    const былиБезОтсева = new Map<THREE.Mesh, boolean>();
+    try {
+      while (
+        this.очередьНовыхМатериалов.size > 0 &&
+        поколение === this.initПоколение && this.renderer && this.scene && this.camera
+      ) {
+        const партия = [...this.очередьНовыхМатериалов];
+        for (const m of партия) this.очередьНовыхМатериалов.delete(m);
+        const вПартии = new Set<THREE.Material>(партия);
+        const поМатериалам = new Map<THREE.Material, THREE.Mesh[]>();
+        this.scene.traverse((object) => {
+          const mesh = object as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const материалы = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const m of материалы) {
+            if (!вПартии.has(m)) continue;
+            const список = поМатериалам.get(m) ?? [];
+            список.push(mesh);
+            поМатериалам.set(m, список);
+          }
+        });
+        const всеМеши = new Set<THREE.Mesh>();
+        for (const список of поМатериалам.values()) for (const mesh of список) всеМеши.add(mesh);
+        for (const mesh of всеМеши) {
+          скрытые.set(mesh, mesh.visible);
+          mesh.visible = false;
+          // Без отсева по фрустуму: меш за спиной игрока в чанке иначе не
+          // отрисуется, программа не создастся — и заморозка вернётся при
+          // первом взгляде на него.
+          былиБезОтсева.set(mesh, mesh.frustumCulled);
+          mesh.frustumCulled = false;
+        }
+        let idx = 0;
+        let размер = 8;
+        while (idx < партия.length && поколение === this.initПоколение) {
+          const группа = партия.slice(idx, idx + размер);
+          const мешиГруппы = new Set<THREE.Mesh>();
+          for (const m of группа) for (const mesh of поМатериалам.get(m) ?? []) мешиГруппы.add(mesh);
+          for (const mesh of мешиГруппы) mesh.visible = true;
+          const t0 = performance.now();
+          this.renderer.setRenderTarget(цель);
+          this.renderer.render(this.scene, this.camera);
+          const заняла = performance.now() - t0;
+          for (const mesh of мешиГруппы) mesh.visible = false;
+          idx += группа.length;
+          if (заняла > 1000 && размер > 1) размер = Math.max(1, Math.floor(размер / 2));
+          else if (заняла < 250 && размер < 16) размер = Math.min(16, размер * 2);
+          await кадр();
+        }
+        for (const mesh of всеМеши) mesh.visible = скрытые.get(mesh) ?? true;
+        скрытые.clear();
+        for (const mesh of всеМеши) mesh.frustumCulled = былиБезОтсева.get(mesh) ?? true;
+        былиБезОтсева.clear();
+      }
+    } catch {
+      // Мир разобрали посреди прогрева (dispose): сцена уже не наша.
+    } finally {
+      this.renderer?.setRenderTarget(null);
+      if (this.renderer) this.renderer.shadowMap.autoUpdate = былаАвтоТень;
+      цель.dispose();
+      for (const [mesh, былВидим] of скрытые) mesh.visible = былВидим;
+      скрытые.clear();
+      for (const [mesh, былБезОтсева] of былиБезОтсева) mesh.frustumCulled = былБезОтсева;
+      былиБезОтсева.clear();
+      this.прогревНовыхИдёт = false;
+    }
+    // Пока прогревали, могли прийти ещё материалы — очередь не пустая.
+    if (this.очередьНовыхМатериалов.size > 0 && поколение === this.initПоколение) {
+      void this.прогреватьНовыеМатериалы().catch(() => { /* мир ушёл: тихо */ });
+    }
   }
 
   // ── Инициализация ────────────────────────────────────────────
@@ -1384,6 +1526,8 @@ private roll = 0;
     // SSR включаем только там, где отражение и правда нужно. Время вызова
     // не случайно: список отражающих собирается обходом готовой сцены.
     this.collectSsrReflectors();
+    // Лимит активных фонарей применяем ДО компиляции (§398): см. метод.
+    this.обновитьАктивныеФонари(0, 0);
     // Качество графики применяем ДО прошивки, компиляции шейдеров и первого
     // кадра. Раньше setGraphics стоял в самом конце init(), уже после
     // прогрева, и прогрев шёл с настройками рендерера по умолчанию:
@@ -3688,16 +3832,30 @@ if (isMe && moving) {
       this.patchTimer = 0;
       this.patchWorldMaterials(false);
     }
+    // Активные фонари пересчитываем дважды в секунду (§398): игрок едет,
+    // и ближайшая дюжина меняется. Число видимых при этом не меняется.
+    this.фонарьTimer += dt;
+    if (this.фонарьTimer >= 0.5) {
+      this.фонарьTimer = 0;
+      this.обновитьАктивныеФонари(me.pos.x, me.pos.z);
+    }
     // FPS-сторож: окна по 10 секунд, три подряд ниже 22 — шаг вниз.
     this.fpsFrames++;
     const nowFps = performance.now();
     if (this.fpsWindowStart === 0) this.fpsWindowStart = nowFps;
     if (nowFps - this.fpsWindowStart >= 10000) {
       const fps = Math.round(this.fpsFrames * 1000 / (nowFps - this.fpsWindowStart));
-      this.fpsWindows.push(fps);
-      if (this.fpsWindows.length > 3) this.fpsWindows.shift();
       this.fpsFrames = 0;
       this.fpsWindowStart = nowFps;
+      // Окна, снятые во время фонового прогрева новых материалов, не в счёт:
+      // кадры проседают по его вине, а не по вине уровня графики, и три
+      // таких окна подряд иначе роняли уровень впустую (§398). После
+      // прогрева сторож набирает три честных окна заново.
+      if (this.прогревНовыхИдёт) this.fpsWindows.length = 0;
+      else {
+        this.fpsWindows.push(fps);
+        if (this.fpsWindows.length > 3) this.fpsWindows.shift();
+      }
       const slowFor3 = this.fpsWindows.length === 3 && this.fpsWindows.every((f) => f < 22);
       const cur = getSettings().graphics;
       // Шаг вниз на одну ступень: раньше medium вообще не мог опуститься

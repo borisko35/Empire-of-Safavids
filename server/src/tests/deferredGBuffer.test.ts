@@ -158,11 +158,11 @@ describe('Отложенный G-buffer включён и прошит', () => {
 
   it('проход умеет прошивать сцену повторно', () => {
     must(
-      /patch\(scene: THREE\.Object3D = this\.scene\): PatchReport/.test(pass),
+      /patch\(scene: THREE\.Object3D = this\.scene, новые\?: Set<THREE\.Material>\): PatchReport/.test(pass),
       'у отложенного прохода нет метода повторной прошивки',
     );
     must(
-      /patchScene\(scene, this\.gbuffer\.aoTexture, this\.aoInvRes\)/.test(pass),
+      /patchScene\(scene, this\.gbuffer\.aoTexture, this\.aoInvRes, новые\)/.test(pass),
       'повторная прошивка не передаёт актуальный инверс разрешения AO: после '
       + 'ресайза поздно прошитые материалы читали бы AO не по тем координатам',
     );

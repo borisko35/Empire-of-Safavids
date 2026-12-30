@@ -149,7 +149,21 @@ document.addEventListener('eos:locale', (e) => {
   renderTimeline(e.detail);
   renderClasses(e.detail);
   renderFeatures(e.detail);
+  renderStatus().catch(console.error);
+  applyWidgetLocale(e.detail);
 });
+
+// Платёжный виджет IntellectMoney: локаль зашита в путь /v2/<loc>/iframe.
+// Раньше там была только русская (/v2/ru/), и подписи полей виджета
+// («Сумма», «Описание») оставались русскими на en/az лендинге.
+function applyWidgetLocale(code) {
+  const frame = document.querySelector('#intellectmoney-payform iframe');
+  if (!frame || !frame.src.includes('merchant.intellectmoney.ru')) return;
+  const loc = code === 'en' || code === 'az' ? code : 'ru';
+  const next = frame.src.replace(/\/v2\/[a-z]{2}\//, `/v2/${loc}/`);
+  if (next !== frame.src) frame.src = next;
+}
+applyWidgetLocale(document.documentElement.lang || 'ru');
 
 // ── Переключатель языка ──────────────────────────────────────
 for (const btn of document.querySelectorAll('.lang-btn')) {
@@ -184,7 +198,10 @@ async function renderStatus() {
       dot.className = 'status-dot';
       const name = document.createElement('span');
       name.className = 'status-name';
-      name.textContent = s.nameRu ?? s.id;
+      // Имя шарда — из словаря выбранного языка (ключи servers.<id>),
+      // а не nameRu с сервера: раньше на az/en лендинге города оставались
+      // русскими, хотя переводы всё это время лежали в локалях.
+      name.textContent = dict?.servers?.[s.id] ?? s.nameRu ?? s.id;
       const count = document.createElement('span');
       count.className = 'status-count';
       count.textContent = `${online} ${label}`;

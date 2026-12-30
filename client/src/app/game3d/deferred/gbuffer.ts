@@ -376,6 +376,7 @@ export function patchScene(
   scene: THREE.Object3D,
   aoTexture: THREE.Texture,
   aoInverseResolution: THREE.Vector2,
+  новые?: Set<THREE.Material>,
 ): PatchReport {
   const отчёт: PatchReport = { всего: 0, прошито: 0, мимо: [] };
   const уникальные = new Set<THREE.Material>();
@@ -392,7 +393,14 @@ export function patchScene(
 
   for (const материал of уникальные) {
     отчёт.всего++;
-    if (patchMaterial(материал, aoTexture, aoInverseResolution)) отчёт.прошито++;
+    const былПрошит = УЖЕ_ПРОШИТЫ.has(материал);
+    if (patchMaterial(материал, aoTexture, aoInverseResolution)) {
+      отчёт.прошито++;
+      // Впервые прошитый в этом проходе: его программу ещё никто не создавал,
+      // и она родится при первом рендере меша — синхронным куском в живом
+      // кадре. Мир собирает такие материалы в очередь фонового прогрева.
+      if (!былПрошит && новые) новые.add(материал);
+    }
     else отчёт.мимо.push(`${материал.type} «${материал.name || 'без имени'}»`);
   }
   return отчёт;
