@@ -3782,8 +3782,11 @@ export function buildCity(scene: THREE.Scene): THREE.Group {
       const scale = 1.0;
       ворота.scale.set(scale, scale, scale);
 
-      // Позиция: центр проёма в (gx, gateBaseY, gz)
-      ворота.position.set(gx, gateBaseY, gz);
+      // Позиция: низ модели в файле −7,74 м (начало координат — середина
+      // проёма): без подъёма ворота уходили в землю на 7,7 м и над
+      // основанием оставалась только верхняя половина арки. Поднимаем
+      // низ к основанию с заглублением 0,3 м.
+      ворота.position.set(gx, gateBaseY + 7.44, gz);
       ворота.rotation.y = -gateAngle - Math.PI / 2;
 
       ворота.traverse((o) => {
@@ -9857,7 +9860,10 @@ export function buildOnionDomeTower(scene: THREE.Scene): void {
 // локальному контуру, повёрнутому на ry: тело игрока (R = 1) даже между
 // кругами не доходит до кромки — остаётся 0.81 м. Лестница в контуре
 // целиком: по ней подниматься всё равно некуда.
-export const GALLOWS = { x: -67, z: -89, lift: -0.01, ry: -1.558 };
+// lift: низ модели в файле −2,69 м (ноги помоста ниже начала координат),
+// с lift −0,01 эшафот стоял в земле по помост — видна была одна рама
+// в пояс. Поднимаем так, чтобы низ ушёл в грунт на 0,15 м.
+export const GALLOWS = { x: -67, z: -89, lift: 2.54, ry: -1.558 };
 
 // ── Телега, частокол, баррикада, мельница ───────────────────────────
 // Площадки выбраны владельцем из замеренных: рынок внутри стен, compound
@@ -10734,7 +10740,9 @@ export function buildGameTable(scene: THREE.Scene): void {
   void loadDecorModel('decor/carav-table.glb').then((модель) => {
     if (!модель) return;
     const стол = модель.clone();
-    стол.position.set(т.x, земля, т.z);
+    // Низ модели −0,35 м: с посадкой в землю стол вставал столешницей
+    // на 0,45 м — по колено сидящему. Поднимаем ноги на грунт.
+    стол.position.set(т.x, земля + 0.32, т.z);
     стол.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
