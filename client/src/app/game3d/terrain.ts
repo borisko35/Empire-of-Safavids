@@ -2044,14 +2044,39 @@ export function buildWater(scene: THREE.Scene): void {
   const wf = new THREE.Mesh(new THREE.PlaneGeometry(WATERFALL.width, WATERFALL.height), MAT.waterfall);
   wf.position.set(WATERFALL.x, terrainHeight(WATERFALL.x, WATERFALL.z) + WATERFALL.height / 2 - 1, WATERFALL.z + 6);
   wf.name = 'waterfall';
+  group.add(wf);
+  // Скала за водопадом: раньше плоскость воды стояла на ровном месте без
+  // единого камня сверху — «водопад из воздуха» (жалоба владельца).
+  // Кластер крупных валунов за плоскостью и по бокам: верх воды уходит
+  // в скалу, низ — в воду, по краям подпирают откосы.
+  const скала: [number, number, number, number, number][] = [
+    // dx, dz от WATERFALL, масштаб (x,y,z)
+    [-6.5, -2, 7, 11, 5],
+    [0, -4, 9, 13, 6],
+    [6.5, -2, 7, 11, 5],
+    [-3, -6, 8, 9, 6],
+    [4, -7, 8, 10, 6],
+  ];
+  for (const [dx, dz, sx, sy, sz] of скала) {
+    const rx = WATERFALL.x + dx;
+    const rz = WATERFALL.z + dz;
+    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), MAT.stone);
+    rock.scale.set(sx, sy, sz);
+    rock.position.set(rx, terrainHeight(rx, rz) + sy * 0.32, rz);
+    rock.rotation.set(dx * 0.11, dz * 0.17, dx * 0.07);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    group.add(rock);
+  }
+  // Пена — у подножия ПЕРЕД плоскостью (по течению), а не за ней.
   const foamDisc = discGeometry(1, 0.25, 48);
   const foam = new THREE.Mesh(foamDisc, new THREE.MeshStandardMaterial({ color: 0xeef6fa, transparent: true, opacity: 0.5, roughness: 0.3 }));
   foam.scale.set(9, 1, 7);
-  foam.position.set(WATERFALL.x, terrainHeight(WATERFALL.x, WATERFALL.z - 14) + 0.2, WATERFALL.z - 8);
-  group.add(wf, foam);
-  for (const [rx, rz, rk] of [[-362, -560, 1.6], [-342, -556, 2.1], [-356, -548, 1.2]] as const) {
+  foam.position.set(WATERFALL.x, terrainHeight(WATERFALL.x, WATERFALL.z + 13) + 0.2, WATERFALL.z + 13);
+  group.add(foam);
+  for (const [rx, rz, rk] of [[-362, -552, 1.6], [-342, -550, 2.1], [-346, -540, 1.2]] as const) {
     const boulder = new THREE.Mesh(new THREE.IcosahedronGeometry(rk, 0), MAT.stone);
-    boulder.position.set(rx, terrainHeight(rx, rz) + rk * 0.3, rz);
+    boulder.position.set(rx, terrainHeight(rx, rz) + rk * 0.1, rz);
     boulder.castShadow = true;
     group.add(boulder);
   }
@@ -2139,7 +2164,7 @@ if (dCity < СТЕНА_НАРУЖНАЯ || dSpawn < 14) continue;
     // Наклон: деревья не растут отвесно.
     const наклон = (rng() - 0.5) * 0.11;
     const точка: ТочкаПоля = {
-      x: s.x, z: s.z, y: s.h - 0.12, k: 0, ry: rng() * Math.PI * 2, наклон,
+      x: s.x, z: s.z, y: s.h - 0.35, k: 0, ry: rng() * Math.PI * 2, наклон,
       // Множитель около белого: чуть теплее/холоднее и светлее/темнее.
       tint: new THREE.Color().setHSL(0.09 + rng() * 0.05, 0.18, 0.78 + rng() * 0.18),
     };
@@ -2203,7 +2228,10 @@ if (dCity < СТЕНА_НАРУЖНАЯ || dSpawn < 14) continue;
     // камень — единичный габарит, поэтому k удваивается.
     const k = (0.6 + rng() * (s.biome === 'mountain' ? 2.6 : 1.6)) * 2;
     rockPoints[idx % rockPoints.length].push({
-      x: s.x, z: s.z, y: s.h - 0.12, k, ry: rng() * Math.PI * 2,
+      // Заглубление пропорционально размеру: на склоне нижний край со
+      // стороны падения грунта иначе висит в воздухе (жалоба владельца
+      // на «висячие камни») — центр точки стоит на высоте пятна.
+      x: s.x, z: s.z, y: s.h - 0.12 - k * 0.18, k, ry: rng() * Math.PI * 2,
       наклон: (rng() - 0.5) * 0.4,
     });
     // Коллайдеры камней: по размеру (мелочь не мешает, валуны держат)
@@ -5720,7 +5748,20 @@ export function buildSettlements(scene: THREE.Scene): { x: number; y: number; z:
       g.add(куча);
       сетиРыбаков.push({ x: nx + 0.9, z: nz + 0.3 });
     }
-    for (let i = 0; i < 3; i++) {
+    // Порт расширен (жалоба владельца: «городок маленький и не достроен»):
+    // домов семь вместо трёх, вторым кольцом дальше от воды; точка в воде
+    // пропускается — дом на суше, а не на пирсе.
+    const портовыеТочки: { x: number; z: number }[] = [];
+    for (let r = 9; r <= 17 && портовыеТочки.length < 7; r += 4) {
+      for (let a = -1.9; a <= 1.9 && портовыеТочки.length < 7; a += 0.62) {
+        const px = PORT.x + Math.cos(a) * r;
+        const pz = PORT.z + Math.sin(a) * r;
+        if (groundHeight(px, pz) < LAKE.level + 0.5) continue;
+        if (портовыеТочки.some((t) => Math.hypot(t.x - px, t.z - pz) < 5.5)) continue;
+        портовыеТочки.push({ x: px, z: pz });
+      }
+    }
+    for (let i = 0; i < портовыеТочки.length; i++) {
       const house = new THREE.Group();
       // Стены 3,5–4,3 м, с крышей 5,1–5,9 м (2,7–3,1 роста персонажа) —
       // тот же ряд, что у деревни и городских домов, не приземистые коробки.
@@ -5737,22 +5778,40 @@ export function buildSettlements(scene: THREE.Scene): { x: number; y: number; z:
         dome.castShadow = true;
         house.add(dome);
       }
-      const a = -0.8 + i * 0.9;
-      house.position.set(Math.cos(a) * 9, 0.2, Math.sin(a) * 9);
+      const точка = портовыеТочки[i];
+      const dx = точка.x - PORT.x;
+      const dz = точка.z - PORT.z;
+      const a = Math.atan2(dz, dx);
+      house.position.set(dx, 0.2, dz);
       house.rotation.y = -a + Math.PI;
       g.add(house);
       addCollider(PORT.x + house.position.x, PORT.z + house.position.z, w * 0.6);
+      // ПОСАДКА ПО ГРУНТУ (жалоба владельца: «половина города закопана»).
+      // Группа стоит на высоте центра порта, а дома — кольцом радиусом
+      // 9 м по склону к озеру: на подъёме дом уходил в землю по окна,
+      // на спуске висел. Каждому дому — свой грунт в его точке минус
+      // 0,18 м заглубления фундамента.
+      const wx = PORT.x + house.position.x;
+      const wz = PORT.z + house.position.z;
+      house.position.y = groundHeight(wx, wz) - g.position.y - 0.18;
     }
     // пирс к воде (в сторону озера)
     const toLake = Math.atan2(LAKE.x - PORT.x, LAKE.z - PORT.z);
     const pier = new THREE.Group();
     for (let i = 0; i < 6; i++) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 1.6), MAT.wood);
-      plank.position.set(0, 0.55, -i * 1.9);
+      // Настил идёт по склону к воде: высота каждой доски — по грунту в
+      // её мировой точке, иначе дальние доски висят или тонут (пирс на
+      // скриншоте владельца «полунакопан» вместе с домами).
+      const lz = -i * 1.9;
+      const wx = PORT.x + Math.sin(toLake) * lz;
+      const wz = PORT.z + Math.cos(toLake) * lz;
+      const plankY = Math.max(0.55, groundHeight(wx, wz) - g.position.y + 0.55);
+      plank.position.set(0, plankY, lz);
       plank.castShadow = true;
       pier.add(plank);
       const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.4, 5), MAT.trunk);
-      leg1.position.set(-1, -0.2, -i * 1.9);
+      leg1.position.set(-1, plankY - 0.75, lz);
       const leg2 = leg1.clone(); leg2.position.x = 1;
       pier.add(leg1, leg2);
     }
@@ -6221,6 +6280,8 @@ export function buildSettlements(scene: THREE.Scene): { x: number; y: number; z:
       house.rotation.y = -a + Math.PI;
       g.add(house);
       addCollider(VILLAGE.x + house.position.x, VILLAGE.z + house.position.z, w * 0.6);
+      // Посадка по грунту в точке дома (группа стоит на высоте центра деревни).
+      house.position.y = groundHeight(VILLAGE.x + house.position.x, VILLAGE.z + house.position.z) - g.position.y - 0.18;
     }
     // Поленница: готовое бревно в три плашмя. БЫЛО: восемь цилиндров.
     for (const [lx, lz, ry] of [[-6, 8, 0], [-5.4, 8, 0.12], [-6.15, 7.4, 0.05]] as const) {
@@ -9137,7 +9198,7 @@ export function buildSettlements(scene: THREE.Scene): { x: number; y: number; z:
 //
 // Площадка замерена: сухо, размах 0.2–0.3, вне домов (кольцо r=10) и полей.
 // Загрузка асинхронная: нет файла — деревня стоит без аркады, игра не падает.
-export const AQUEDUCT = { x: VILLAGE.x + 20, z: VILLAGE.z - 2, count: 5, step: 5.5 };
+export const AQUEDUCT = { x: VILLAGE.x + 120, z: VILLAGE.z - 55, count: 5, step: 11.5 };
 const AQUEDUCT_MODEL = 'decor/aqueduct-seg.glb';
 
 /**
@@ -9523,7 +9584,9 @@ export function buildAqueduct(scene: THREE.Scene): void {
       seg.updateMatrixWorld(true);
       const габариты = new THREE.Box3().setFromObject(seg);
       const высота = габариты.max.y - габариты.min.y;
-      const k = высота > 0.001 ? 4.6 / высота : 1;
+      // Высота сегмента — 9,5 м (5 рост персонажа): аркада снова сооружение,
+      // а не ограда; шаг ряда подобран под эту ширину (см. AQUEDUCT).
+      const k = высота > 0.001 ? 9.5 / высота : 1;
       seg.scale.setScalar(k);
       seg.position.set(px, groundHeight(px, pz) - габариты.min.y * k, pz);
       seg.rotation.y = 0.08 * (i % 2 === 0 ? 1 : -1);
@@ -9577,7 +9640,16 @@ export function buildFortBastions(scene: THREE.Scene): void {
     void loadDecorModel('decor/bastion.glb').then((модель) => {
       if (!модель) return;
       const бастион = модель.clone();
-      бастион.position.set(px, groundHeight(px, pz), pz);
+      // Бастионы стоят на гребне у ворот: склон за гребнем падает, и с
+      // нижней стороны основание 16-метровой башни «висело» в воздухе
+      // (жалоба владельца). Заглубляем на 1,6 м по минимуму грунта в
+      // пятне — снизу зазора не остаётся ни с одной стороны.
+      const низ = Math.min(
+        groundHeight(px - 6, pz - 6), groundHeight(px + 6, pz - 6),
+        groundHeight(px - 6, pz + 6), groundHeight(px + 6, pz + 6),
+        groundHeight(px, pz),
+      );
+      бастион.position.set(px, низ - 1.6, pz);
       бастион.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
@@ -10020,7 +10092,19 @@ export function buildRuinBridge(scene: THREE.Scene): void {
   void loadDecorModel('decor/bridge-ruin.glb').then((модель) => {
     if (!модель) return;
     const мост = модель.clone();
-    мост.position.set(x, groundHeight(x, z), z);
+    // Пролёт ставим по НИЖНЕМУ из концов: сооружение 9,8 м длиной на
+    // склоне к реке, и высота в центре оставляла дальний конец висеть
+    // над землёй (жалоба владельца: «висячая плита»). Концы — вдоль
+    // локальной X после поворота ry.
+    const dirX = Math.cos(ry);
+    const dirZ = -Math.sin(ry);
+    const half = 4.9;
+    const низ = Math.min(
+      groundHeight(x - dirX * half, z - dirZ * half),
+      groundHeight(x, z),
+      groundHeight(x + dirX * half, z + dirZ * half),
+    );
+    мост.position.set(x, низ - 0.5, z);
     мост.rotation.y = ry;
     мост.scale.setScalar(scale);
     мост.traverse((o) => {
