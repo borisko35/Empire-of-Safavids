@@ -1087,6 +1087,9 @@ function wireSocket(): void {
       if (leveledUp && newLevel) {
         session.level = newLevel;
         audio.levelUp();
+        // Победный клич: поднят уровень — игрок должен увидеть реакцию тела,
+        // а не только тост и звук.
+        world3d?.playVictory();
         toast(`${t('world.levelup')} ${newLevel}!`, 'success');
         void loadRegions();
         void loadQuests();
@@ -1112,9 +1115,13 @@ function wireSocket(): void {
       if (q.leveledUp && q.newLevel) {
         session.level = q.newLevel;
         audio.levelUp();
+        world3d?.playVictory();
         toast(`${t('world.levelup')} ${q.newLevel}!`, 'success');
       }
     }
+    // Квест закрыт — клич, как при повышении уровня. Один на пакет: даже если
+    // сервер прислал несколько закрытых квестов, тело кричит один раз.
+    world3d?.playVictory();
     // Сюжетная сцена на ключевом квесте. Запрашиваем у сервера по одному
     // на каждый завершённый квест: так покрыты все пути завершения, а
     // сервер отдаёт сцену только один раз.
@@ -1197,6 +1204,8 @@ function wireSocket(): void {
       ? t('dungeon.completed').replace('{name}', name)
       : t('dungeon.completed_generic');
     audio.levelUp();
+    // Подземелье пройдено — клич победы поверх звука и тоста.
+    world3d?.playVictory();
     toast(`${title}${reward}`, 'success');
   });
 
@@ -1463,6 +1472,10 @@ function wireSocket(): void {
         // повернуться лицом.
         world.addFloater(me.pos.x, me.pos.z - 1, `-${r.damage}${r.isPrecise ? ' ✧' : ''}`, r.isPrecise ? '#9ec8e8' : '#ff8d7e', true);
         audio.hit();
+        // Отклик на удар (§400): тряска камеры, флинч тела, красная вспышка
+        // по краям. Ровно тот же момент, что и число урона, — иначе эффект
+        // приезжает позже и в серии ударов читается как запоздалый.
+        if (r.damage > 0) world3d?.hitFeedback(r.damage);
         // Удар стража: кроме урона уезжает карма, и без этой строки игрок
         // видел бы минус 60 и не понимал бы, за что. Имя стража и потеря
         // кармы показываются в тот же миг, что и урон, а не отдельным
@@ -2686,6 +2699,14 @@ function loop(now: number): void {
   // Скорость скакуна приходит с сервера: она считается по таблице скакунов
   // и уровню в character_mounts, и там же считается предел античита
   world3d?.setMountSpeed(session.mount?.speed ?? 0);
+  // Вид скакуна под игроком: id выбирает модель (конь/верблюд), скорость —
+  // решает, сходить ли с земли. Без этого вызова у коня был только бонус
+  // скорости, а самого коня в сцене не было.
+  world3d?.setMount(
+    session.mount && session.mount.speed > 0
+      ? { id: session.mount.id, speed: session.mount.speed }
+      : null,
+  );
   // Экипировка для аватара: оружие в руке и цвет брони. Пока сервер не
   // ответил (session.gear === null), риг показывает вид класса
   world3d?.setLocalGear(session.gear);

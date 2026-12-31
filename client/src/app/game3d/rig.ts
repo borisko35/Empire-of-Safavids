@@ -37,18 +37,24 @@ export interface RigPose {
   block: boolean;
   dead: boolean;
   swimming: boolean;  // плавание в воде
+  /**
+   * Подкат (§385): короткое скольжение после приседа на ходу.
+   * Необязательный: процедурные сборки подкат отдельной позой не показывают.
+   */
+  sliding?: boolean;
 }
 
 export interface Rig {
   group: THREE.Group;
   update: (dt: number, p: RigPose) => void;
   /**
-   * Замах. Стадия связки: 1 — прямой удар, 2 — обратный. Параметр
-   * необязательный: старые вызовы без стадии работают как первая.
-   * Процедурные риги (запасной вариант без модели) стадию принимают, но
-   * показывают один и тот же замах — второй клип есть только у модели.
+   * Замах. Стадия связки: 1 — прямой удар, 2 — второй клип, 3 — третий клип,
+   * 4 — финишер (третий клип задом наперёд). Параметр необязательный: вызовы
+   * без стадии работают как первая. Процедурные риги (запасной вариант без
+   * модели) стадию принимают, но показывают один и тот же замах — второго и
+   * третьего клипа есть только у настоящей модели.
    */
-  triggerAttack: (stage?: 1 | 2) => void;
+  triggerAttack: (stage?: 1 | 2 | 3 | 4) => void;
   /**
    * Уклонение в сторону: forward, back, left, right.
    *
@@ -56,6 +62,13 @@ export interface Rig {
    * уклонение без анимации. Настоящая модель проигрывает перекат.
    */
   triggerDodge?: (direction: DodgeDirection) => void;
+  /**
+   * Реакция на полученный удар (флинч). Необязательный: процедурные сборки
+   * реагируют только вспышкой экрана и тряской камеры.
+   */
+  triggerHurt?: () => void;
+  /** Победный клич: повышение уровня и закрытый квест. */
+  triggerVictory?: () => void;
   /**
    * Вид оружия для превью и игры. Необязательный, как triggerDodge:
    * процедурные сборки его не умеют, у них оружие задано при построении.
@@ -508,7 +521,7 @@ export function buildHumanoid(cfg: HumanoidCfg): Rig {
 
   const rig: Rig = {
     group,
-    triggerAttack(_stage: 1 | 2 = 1) { if (attackT < 0 || attackT > 1) attackT = 0; },
+    triggerAttack(_stage: 1 | 2 | 3 | 4 = 1) { if (attackT < 0 || attackT > 1) attackT = 0; },
     update(dt, p) {
       const speedRatio = Math.min(1, p.speed / 7);
       phase += dt * (p.moving ? 2.2 + p.speed * 1.35 : 2);
@@ -696,7 +709,7 @@ function buildDemon(): Rig {
   let deadT = 0;
   return {
     group,
-    triggerAttack(_stage: 1 | 2 = 1) { if (attackT < 0 || attackT > 1) attackT = 0; },
+    triggerAttack(_stage: 1 | 2 | 3 | 4 = 1) { if (attackT < 0 || attackT > 1) attackT = 0; },
     update(dt, p) {
       phase += dt * (p.moving ? 5.2 : 2.4);
       attackT = attackT < 0 ? -1 : attackT + dt / 0.55;
@@ -784,7 +797,7 @@ function buildSimurgh(): Rig {
   let deadT = 0;
   return {
     group,
-    triggerAttack(_stage: 1 | 2 = 1) { if (attackT < 0 || attackT > 1) attackT = 0; },
+    triggerAttack(_stage: 1 | 2 | 3 | 4 = 1) { if (attackT < 0 || attackT > 1) attackT = 0; },
     update(dt, p) {
       phase += dt * (p.moving ? 7 : 3.4);
       attackT = attackT < 0 ? -1 : attackT + dt / 0.6;
@@ -920,7 +933,7 @@ function buildFish(cfg: FishCfg): Rig {
 
   return {
     group,
-    triggerAttack(_stage: 1 | 2 = 1) { if (attackT < 0 || attackT > 1) attackT = 0; },
+    triggerAttack(_stage: 1 | 2 | 3 | 4 = 1) { if (attackT < 0 || attackT > 1) attackT = 0; },
     update(dt, p) {
       // Рыба ползёт только когда плывёт: стоящая на месте подводная
       // существо всё равно чуть качается, но не «бежит»
@@ -1051,7 +1064,7 @@ function buildQuadruped(cfg: QuadrupedCfg): Rig {
   let падение = 0;
   return {
     group,
-    triggerAttack(_stage: 1 | 2 = 1) {},
+    triggerAttack(_stage: 1 | 2 | 3 | 4 = 1) {},
     update(dt, p) {
       // Шаг быстрее в движении; на месте волк дышит и качает головой.
       фаза += dt * (p.moving ? 7 : 1.2);
@@ -1146,7 +1159,7 @@ function buildScorpion(): Rig {
   let deadT = 0;
   return {
     group,
-    triggerAttack(_stage: 1 | 2 = 1) {},
+    triggerAttack(_stage: 1 | 2 | 3 | 4 = 1) {},
     update(dt, p) {
       phase += dt * (p.moving ? 4 : 1.5);
       deadT = p.dead ? Math.min(1, deadT + dt * 2.2) : 0;
@@ -1740,7 +1753,7 @@ function buildFigure(cfg: HumanoidCfg): Rig {
 
   return {
     group,
-    triggerAttack(_stage: 1 | 2 = 1) { if (attackT < 0 || attackT > 1) attackT = 0; },
+    triggerAttack(_stage: 1 | 2 | 3 | 4 = 1) { if (attackT < 0 || attackT > 1) attackT = 0; },
     update(dt, p) {
       const speedRatio = Math.min(1, p.speed / 7);
       phase += dt * (p.moving ? 2.2 + p.speed * 1.35 : 2);

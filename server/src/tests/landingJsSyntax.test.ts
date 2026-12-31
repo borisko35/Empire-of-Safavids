@@ -31,8 +31,13 @@ describe('JS лендинга синтаксически валиден', () => 
       // node --check читает файл и падает с ненулевым кодом
       // на первой синтаксической ошибке — той же, что увидит
       // браузер при загрузке модуля.
+      //
+      // Бинарь берётся из process.execPath, а не строкой 'node':
+      // имя 'node' ищется в PATH, и в окружении без node в PATH
+      // каждый файл падал с spawnSync ENOENT — проверка ломалась
+      // не на синтаксисе, а на поиске интерпретатора (§400).
       expect(() =>
-        execFileSync('node', ['--check', join(webJs, файл)], {
+        execFileSync(process.execPath, ['--check', join(webJs, файл)], {
           stdio: 'pipe',
         }),
       ).not.toThrow();

@@ -141,6 +141,13 @@ const CLIP_RUN = 'running';
 const CLIP_CROUCH_IDLE = 'crouch-idle';
 const CLIP_CROUCH_FWD = 'crouch-walk-forward';
 const CLIP_ATTACK = 'sword-shield-attack';
+/**
+ * Вторая и третья стадии связки: файлы лежали в наборе (sword-shield-attack-3,
+ * sword-shield-attack-4), но в риге не играли ни разу — связка ограничивалась
+ * одним клипом, проигранным дважды (вторая стадия — задом наперёд).
+ */
+const CLIP_ATTACK_2 = 'sword-shield-attack-3';
+const CLIP_ATTACK_3 = 'sword-shield-attack-4';
 const CLIP_JUMP = 'jumping';
 
 /**
@@ -162,6 +169,12 @@ const CLIP_DODGE = {
   left: 'dodge-left',
   right: 'dodge-right',
 } as const;
+/** Реакция на полученный удар: файл был в наборе, риг его не играл. */
+const CLIP_HURT = 'hurt-flinch';
+/** Победный клич: повышение уровня и закрытый квест. */
+const CLIP_CHEER = 'cheer-victory';
+/** Подкат: скольжение после приседа на ходу (RigPose.sliding). */
+const CLIP_SLIDE = 'running-slide';
 
 /**
  * Эти клипы проигрываются один раз и замирают на последнем кадре.
@@ -174,6 +187,8 @@ const ОДИН_РАЗ = new Set<string>([
   CLIP_DEATH,
   CLIP_DEATH_BACK,
   CLIP_ATTACK,
+  CLIP_HURT,
+  CLIP_CHEER,
   ...Object.values(CLIP_DODGE),
 ]);
 
@@ -747,6 +762,18 @@ export class RealRig implements Rig {
   /** Во сколько раз переводы клипов больше покоя костей: 1 у метровых, 100 у сантиметровых. */
   private масштабКлипа = 1;
 
+  /**
+   * Замок одноразового клипа: пока он не доиграл, локомоция его не перебивает.
+   *
+   * ЗАЧЕМ. update() каждый кадр выбирает клип по состоянию (шаг, бег, покой) и
+   * включал его с наложением 0.18 с — в том числе СВЕРХУ одноразового удара или
+   * рывка. Атака длилась 0.45 с, а видна была 0.18 с: на экране вместо замаха
+   * оставался твит. Замок держит состояние до конца клипа (с небольшим запасом
+   * на хвост), а шаг и бег включаются после его истечения.
+   */
+  private залоченоДо = 0;
+  private залоченноеИмя = '';
+
   /** Имя файла модели. Нужно для строк в консоль: один клип играет на всех. */
   private readonly модель: string;
 
@@ -835,28 +862,60 @@ export class RealRig implements Rig {
     // на шесть моделей, скелеты у них разные, и годен он только против той
     // сцены, в которую его ставят.
     const годный = this.годныйКлип(клип);
+    if (ОДИН_РАЗ.has(имя)) {
+      this.сыгратьОдноразово(имя, годный);
+      return;
+    }
     const прежний = this.текущийКлип;
     const действие = this.mixer.clipAction(годный);
-    const одноразовый = ОДИН_РАЗ.has(имя);
     действие.enabled = true;
-    // Масштаб времени сбрасывается всегда: обратный замах второй стадии ставит
-    // timeScale -1 на то же действие, и без сброса следующий обычный замах
+    // Масштаб времени сбрасывается всегда: обратный замах ставит -1 на своё
+    // действие, и без явного сброса следующий прямой проход того же клипа
     // пошёл бы задом наперёд.
     действие.timeScale = 1;
-    if (одноразовый) {
-      действие.reset().setLoop(THREE.LoopOnce, 1).play();
-      // clampWhenFinished держит последний кадр: без него поза сбрасывается в нули
-      // и персонаж после смерти дёргается стойкой.
-      действие.clampWhenFinished = true;
-    } else {
-      действие.clampWhenFinished = false;
-      действие.reset().setLoop(THREE.LoopRepeat, Infinity).play();
-    }
-    if (прежний && прежний !== клип) {
+    действие.clampWhenFinished = false;
+    действие.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+    if (прежний && прежний !== годный) {
       действие.crossFadeFrom(this.mixer.clipAction(прежний), CROSSFADE, false);
     }
     this.текущийКлип = годный;
     this.текущееИмя = имя;
+  }
+
+  /**
+   * Одноразовый клип: один проход, замирание на последнем кадре, замок от
+   * локомоции. Общий путь атаки, рывка, флинча и клича — у всех одно правило
+   * завершения, и одно место, где оно чинится.
+   *
+   * @param reverse  проиграть задом наперёд (обратный замах, финишер связки)
+   * @param наложение crossFadeFrom прежнего клипа; рывку не даётся намеренно:
+   *                  наложение в 0.18 с съедало бы его начало
+   */
+  private сыгратьОдноразово(
+    имя: string,
+    годный: THREE.AnimationClip,
+    reverse = false,
+    наложение = true,
+  ): void {
+    const действие = this.mixer.clipAction(годный);
+    действие.enabled = true;
+    действие.reset();
+    действие.setLoop(THREE.LoopOnce, 1);
+    // clampWhenFinished держит последний кадр: без него поза сбрасывается в нули
+    // и персонаж после смерти дёргается стойкой.
+    действие.clampWhenFinished = true;
+    действие.timeScale = reverse ? -1 : 1;
+    if (reverse) действие.time = годный.duration;
+    действие.play();
+    const прежний = this.текущийКлип;
+    if (наложение && прежний && прежний !== годный) {
+      действие.crossFadeFrom(this.mixer.clipAction(прежний), CROSSFADE, false);
+    }
+    this.текущийКлип = годный;
+    this.текущееИмя = имя;
+    this.желаемое = имя;
+    this.залоченоДо = performance.now() + годный.duration * 1000 * 0.92;
+    this.залоченноеИмя = имя;
   }
 
   /**
@@ -879,18 +938,27 @@ export class RealRig implements Rig {
   update(dt: number, p: RigPose): void {
     // Длинный кадр (вкладка была свёрнута) не должен дёргать позу рывком.
     this.mixer.update(Math.min(Math.max(dt, 0), 0.1));
-    if (p.dead) { this.хочу(CLIP_DEATH); return; }
+    if (p.dead) { this.залоченоДо = 0; this.хочу(CLIP_DEATH); return; }
     // Плавание: на месте и в движении разные клипы, а не один и тот же.
     if (p.swimming) { this.хочу(p.moving ? CLIP_SWIM : CLIP_SWIM_IDLE); return; }
-    if (!p.grounded) { this.хочу(CLIP_JUMP); return; }
-    if (p.crouch) {
+    // Блок перебивает всё, кроме смерти и воды: щит поднимается сразу, даже
+    // посреди замаха — иначе игрок жал ПКМ и видел запаздывающую защиту.
+    if (p.block) {
       // Блок в приседе — отдельные клипы: стоять с щитом в полный рост и в
       // приседе выглядит по-разному, и раньше блок просто держал текущий клип.
-      if (p.block) { this.хочу(p.moving ? CLIP_BLOCK_CROUCH : CLIP_BLOCK_CROUCH_IDLE); return; }
+      this.хочу(p.crouch ? (p.moving ? CLIP_BLOCK_CROUCH : CLIP_BLOCK_CROUCH_IDLE) : CLIP_BLOCK);
+      return;
+    }
+    // Одноразовый клип (удар, рывок, флинч, клич) играет до конца: без этого
+    // замка локомоция перебивала его следующим же кадром, и от удара 0.45 с
+    // оставался твит на 0.18 с.
+    if (performance.now() < this.залоченоДо && this.текущееИмя === this.залоченноеИмя) return;
+    if (!p.grounded) { this.хочу(CLIP_JUMP); return; }
+    if (p.sliding) { this.хочу(CLIP_SLIDE); return; }
+    if (p.crouch) {
       this.хочу(p.moving ? CLIP_CROUCH_FWD : CLIP_CROUCH_IDLE);
       return;
     }
-    if (p.block) { this.хочу(CLIP_BLOCK); return; }
     if (p.moving) { this.хочу(p.speed > RUN_THRESHOLD ? CLIP_RUN : CLIP_WALK); return; }
     this.хочу(CLIP_IDLE);
   }
@@ -906,41 +974,47 @@ export class RealRig implements Rig {
     void this.проситьКлип(имя).then((клип) => {
       if (!клип || !this.group.parent) return;
       // Переход не делаем: рывок резкий, и наложение в 0,18 с съело бы его начало.
-      this.включить(имя, клип);
+      this.сыгратьОдноразово(имя, this.годныйКлип(клип), false, false);
     });
   }
 
-  triggerAttack(stage: 1 | 2 = 1): void {
-    void this.проситьКлип(CLIP_ATTACK).then((клип) => {
+  /**
+   * Реакция на полученный удар: флинч. Перебивает даже замах — раненый
+   * складывается в ответ на урон, это читается честнее, чем удар сквозь боль.
+   */
+  triggerHurt(): void {
+    void this.проситьКлип(CLIP_HURT).then((клип) => {
       if (!клип || !this.group.parent) return;
-      if (stage === 1) {
-        // Через включить(), а не напрямую: одноразовость и замирание на последнем
-        // кадре задаются там, иначе атака осталась бы вечно в крайней позе.
-        this.включить(CLIP_ATTACK, клип);
+      this.сыгратьОдноразово(CLIP_HURT, this.годныйКлип(клип));
+    });
+  }
+
+  /** Победный клич: повышение уровня и закрытый квест. */
+  triggerVictory(): void {
+    void this.проситьКлип(CLIP_CHEER).then((клип) => {
+      if (!клип || !this.group.parent) return;
+      this.сыгратьОдноразово(CLIP_CHEER, this.годныйКлип(клип));
+    });
+  }
+
+  /**
+   * Замах по стадии связки: три реальных клипа вместо одного, гоняемого
+   * туда-обратно. Стадия 4 — финишер (навык в окне связки): третий клип
+   * задом наперёд читается как тяжёлый обратный замах.
+   *
+   * Файл стадии мог не доехать (удалён/переименован): тогда связка не должна
+   * остаться без замаха — играем базовый удар.
+   */
+  triggerAttack(stage: 1 | 2 | 3 | 4 = 1): void {
+    const имя = stage === 1 ? CLIP_ATTACK : stage === 2 ? CLIP_ATTACK_2 : CLIP_ATTACK_3;
+    void this.проситьКлип(имя).then((клип) => {
+      if ((!клип || !this.group.parent)) {
+        if (stage !== 1 && this.group.parent) this.triggerAttack(1);
         return;
       }
-      // Второй удар связки: тот же клип задом наперёд читается как обратный
-      // замах. Мимо включить(): оно всегда ставит timeScale 1 и старт с нуля.
-      // Второго файла анимации в проекте нет, и обратный проход — это
-      // настоящий второй замах, а не ускоренная копия первого.
-      //
-      // Фильтр дорожек повторяется здесь явно: включить() этот путь не проходит,
-      // а клипAction на нефильтрованном клипе вернул бы и мёртвые дорожки, и
-      // другое действие - миксер различает действия по объекту клипа.
-      const годный = this.годныйКлип(клип);
-      const действие = this.mixer.clipAction(годный);
-      действие.enabled = true;
-      действие.reset();
-      действие.setLoop(THREE.LoopOnce, 1);
-      действие.clampWhenFinished = true;
-      действие.timeScale = -1;
-      действие.time = годный.duration;
-      действие.play();
-      // Учёт как у включить(): иначе update() решит, что клип устарел, и
-      // переключит модель обратно раньше времени.
-      this.текущееИмя = CLIP_ATTACK;
-      this.текущийКлип = годный;
-      this.желаемое = CLIP_ATTACK;
+      // Фильтр дорожек у сыгратьОдноразово идёт через годныйКлип: миксер
+      // различает действия по объекту клипа, поэтому тот же кеш, что и всюду.
+      this.сыгратьОдноразово(имя, this.годныйКлип(клип), stage === 4);
     });
   }
 

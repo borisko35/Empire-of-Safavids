@@ -32,7 +32,10 @@ const документ = join(корень, 'tools', 'gamejolt-instructions.md')
 
 function собрать(...args: string[]): { код: number; вывод: string } {
   try {
-    const вывод = execFileSync('node', [генератор, ...args], {
+    // process.execPath вместо 'node': имя 'node' ищется в PATH, и без него
+    // в PATH сборщик не запускался вовсе (spawnSync ENOENT), а тест
+    // сообщал об этом как о поломке сборки (§400).
+    const вывод = execFileSync(process.execPath, [генератор, ...args], {
       cwd: корень,
       encoding: 'utf-8',
       stdio: ['ignore', 'pipe', 'pipe'],

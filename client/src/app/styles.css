@@ -407,6 +407,18 @@ input, select { font: inherit; }
   will-change: transform, opacity;
 }
 
+/* Красная вспышка по краям при полученном ударе (§400).
+   Пустой элемент: класс .on перезапускает анимацию — его снимает и возвращает
+   hitFeedback, поэтому подряд идущие удары мигают каждый раз, а не один. */
+.hit-flash {
+  position: absolute; inset: 0;
+  pointer-events: none; z-index: 4;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(190, 20, 20, 0) 42%, rgba(190, 20, 20, 0.6) 100%);
+}
+.hit-flash.on { animation: hit-flash 0.45s ease-out; }
+@keyframes hit-flash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+
 /* Прицел (виден при захваченном курсоре) */
 .crosshair {
   position: absolute; left: 50%; top: 50%;

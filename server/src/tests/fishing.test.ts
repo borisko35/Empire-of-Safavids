@@ -5,6 +5,20 @@
 import { FishingSystem, REEL_WINDOWS, FISH_TABLE } from '../systems/FishingSystem';
 import { isWater, isDeepWater, canFloatAt } from '../utils/spawn';
 
+// Рыбалка двигает дневные задания забытым вызовом: `void new
+// DailyTaskService().updateProgress(...)` внутри системного кода. Без мока
+// тест уходит в НАСТОЯЩУЮ базу, соединение отвечает уже после снятия
+// тестовой среды, и pg в этом окне падает на `pgPass is not a function`
+// (реестр модулей снят) — процесс роняет весь прогон набора, а не этот
+// файл. Все соседние тесты DatabaseService мокают именно так (§400).
+jest.mock('../services/DailyTaskService', () => ({
+  DailyTaskService: class {
+    async updateProgress(): Promise<{ taskCompleted: boolean }> {
+      return { taskCompleted: false };
+    }
+  },
+}));
+
 const LAKE = { x: -420, z: -160 };    // глубокая вода (центр озера, r=170)
 const SHORE = { x: -420, z: 7 };      // кромка: вода есть, глубины для плавания нет
 const FIELD = { x: 0, z: 0 };         // суша в городе

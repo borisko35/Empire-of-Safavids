@@ -60,6 +60,7 @@ import { DestructibleData, damageDestructible, applyDestructibleVisuals, createB
 import { setTextureAnisotropy } from './textures';
 import { setSurfaceAnisotropy } from './surfaces';
 import { createNavigator, NavigatorHandle, NavTarget } from './navigator';
+import { собратьЗверя, забытьЗверя, type Зверь } from './animalModels';
 import { chopFor } from './waterWaves';
 import { audio } from '../audio';
 import { session } from '../state';
@@ -607,10 +608,10 @@ private roll = 0;
    * завершающая атака — это клик плюс навык, поэтому дальше счётчик
    * чередуется, пока окно не выйдет.
    */
-  private comboStage: 1 | 2 = 1;
+  private comboStage: 1 | 2 | 3 = 1;
   private lastSwingAt = 0;
   /** Стадия текущего замаха: ставится в tryAttack, читается кадром ниже. */
-  private attackStage: 1 | 2 = 1;
+  private attackStage: 1 | 2 | 3 | 4 = 1;
   /**
    * Крючок «игрок замахнулся». Ставится слоем приложения (см. world.ts) —
    * туториалу нужно знать о замахе, а заводить зависимость от интерфейса
@@ -647,6 +648,24 @@ private roll = 0;
   private dodgeDx = 0;
   private dodgeDz = 0;
   private dodgeUntil = 0;
+
+  // ── Отклик на удар (hit feedback) ──
+  /** Остаток тряски камеры, единицы мира. Гаснет за долю секунды. */
+  private тряска = 0;
+  /** Красная вспышка по краям экрана при полученном уроне. */
+  private hitFlashEl: HTMLElement | null = null;
+
+  // ── Скакун под игроком ──
+  /** id активного скакуна; null — пешком (и коня в сцене нет). */
+  private mountId: string | null = null;
+  /** Зверь с миксером (horse/camel); null — модель ещё едет или не поехала. */
+  private mountЗверь: Зверь | null = null;
+  /** Держатель в сцене: держит посадку зверя (низ на нуле) при переустановках позиции. */
+  private mountДержатель: THREE.Group | null = null;
+  /** Высота седла: насколько тело поднято над землёй, когда конь под игроком. */
+  private mountСедло = 1.0;
+  /** Пока модель скакуна грузится: повторный запрос не заводит вторую. */
+  private mountГрузится = false;
 
   // Служебное
   private raf = 0;
@@ -696,6 +715,100 @@ private roll = 0;
    */
   setMountSpeed(speed: number): void {
     this.mountSpeed = Number.isFinite(speed) && speed > 0 ? speed : 0;
+  }
+
+  /**
+   * Активный скакун целиком: заводит или снимает коня/верблюда под игроком.
+   *
+   * Скорость движения задаётся отдельно (setMountSpeed), здесь только вид.
+   * Передаётся каждый кадр из world.ts: смена решается по id, поэтому частые
+   * вызовы бесплатны.
+   *
+   * Слонов, Симурга и призрачный корабль в сцене не рисуем: моделей под
+   * игрока у них нет, и подставлять конь вместо слона — враньё игроку.
+   * Скорость и стойки у них работают как раньше.
+   */
+  setMount(mount: { id: string; speed: number } | null): void {
+    const id = mount && mount.speed > 0 ? mount.id : null;
+    if (id === this.mountId) return;
+    this.mountId = id;
+    this.убратьСкакуна();
+    if (id) void this.завестиСкакуна(id);
+  }
+
+  /** Вид зверя под игроком по id скакуна; null — визуального зверя нет. */
+  private видСкакуна(id: string): 'horse' | 'camel' | null {
+    if (id.includes('camel')) return 'camel';
+    if (id.includes('elephant') || id.includes('simurgh') || id.includes('ship')) return null;
+    return 'horse';
+  }
+
+  /**
+   * Поставить зверя под игрока. Пока файл едет, игрок ходит пешим видом —
+   * то же правило, что у настоящей модели игрока: сначала силуэт, потом тело.
+   */
+  private async завестиСкакуна(id: string): Promise<void> {
+    if (this.mountГрузится) return;
+    const вид = this.видСкакуна(id);
+    if (!вид) return;
+    this.mountГрузится = true;
+    try {
+      const з = await собратьЗверя(вид, вид === 'camel' ? 2.4 : 2.3);
+      // Пока модель ехала, игрок слез, сменил скакуна или вышел из мира:
+      // чужого зверя в сцену не ставим.
+      if (!з || this.mountId !== id) return;
+      // Держатель хранит посадку (низ bbox на нуле), которую собрал
+      // собратьЗверя в position.y зверя: позиция держателя переписывается
+      // каждый кадр, и посадка внутри не теряется.
+      const держатель = new THREE.Group();
+      держатель.name = 'player-mount';
+      держатель.add(з.group);
+      const габарит = new THREE.Box3().setFromObject(держатель);
+      this.mountСедло = Math.max(0.7, (габарит.max.y - габарит.min.y) * 0.72);
+      this.mountЗверь = з;
+      this.mountДержатель = держатель;
+      this.scene.add(держатель);
+    } finally {
+      this.mountГрузится = false;
+    }
+  }
+
+  private убратьСкакуна(): void {
+    if (this.mountДержатель) {
+      this.scene.remove(this.mountДержатель);
+      this.mountДержатель = null;
+    }
+    if (this.mountЗверь) {
+      // Миксер скакуна жил вне фауны: забыть его, иначе update в пустоту.
+      забытьЗверя(this.mountЗверь);
+      this.mountЗверь.mixer?.stopAllAction();
+      this.mountЗверь = null;
+    }
+    this.mountСедло = 1.0;
+  }
+
+  /**
+   * Переключить скакуна между покоем, шагом и галопом.
+   *
+   * То же правило, что у вестиЗверя в animalModels: фейд 0.2 с, все действия
+   * гасятся кроме целевого. Отдельным методом, потому что фауна не знает про
+   * галоп от Shift, а конь под игроком — знает.
+   */
+  private вестиСкакуна(dt: number, движется: boolean, галоп: boolean): void {
+    const з = this.mountЗверь;
+    if (!з?.mixer) return;
+    const цель = !з.group.parent
+      ? null
+      : галоп ? (з.run ?? з.walk ?? з.idle)
+        : движется ? (з.walk ?? з.idle)
+          : (з.idle ?? з.walk);
+    for (const действие of [з.walk, з.run, з.idle, з.swim]) {
+      if (!действие) continue;
+      const должно = действие === цель;
+      if (должно && !действие.isRunning()) действие.reset().fadeIn(0.2).play();
+      else if (!должно && действие.isRunning()) действие.fadeOut(0.2);
+    }
+    з.mixer.update(dt);
   }
 
   /** Хватает ли выносливости на бег (и на усиленное плавание) */
@@ -1827,6 +1940,12 @@ private roll = 0;
     this.targetNameEl = document.createElement('div');
     this.targetNameEl.className = 'target-name';
     container.appendChild(this.targetNameEl);
+    // Красная вспышка по краям при полученном ударе: создаётся здесь, чтобы
+    // слой приложения (world.ts) не знал про DOM контейнера — оно просто зовёт
+    // hitFeedback.
+    this.hitFlashEl = document.createElement('div');
+    this.hitFlashEl.className = 'hit-flash';
+    container.appendChild(this.hitFlashEl);
     // Подсказка окружения (§370) — готовый элемент страницы: рисуем текст
     // в него, а не создаём свой, чтобы стили жили в одном месте.
     this.envHintEl = document.getElementById('env-hint');
@@ -1924,7 +2043,7 @@ private roll = 0;
    * Стадия активной связки: 0 — окна нет, связки нет. Читает useSkill:
    * навык в окне после клика — это завершающая атака связки.
    */
-  getComboStage(): 0 | 1 | 2 {
+  getComboStage(): 0 | 1 | 2 | 3 {
     if (performance.now() - this.lastSwingAt > COMBO_WINDOW_MS) return 0;
     return this.comboStage;
   }
@@ -1935,13 +2054,13 @@ private roll = 0;
   }
 
   /**
-   * Замах финишера: обратный, как второй удар, плюс эффект навыка поверх.
-   * Отдельного клипа финишера в проекте нет, и обратный замах плюс вспышка
-   * навыка читаются как завершение связки.
+   * Замах финишера: третий клип связки задом наперёд (стадия 4) плюс эффект
+   * навыка поверх. Обратный тяжёлый замах после двух прямых читается как
+   * завершение связки.
    */
   playFinisherSwing(): void {
     this.attackAnim = true;
-    this.attackStage = 2;
+    this.attackStage = 4;
   }
 
   setCameraPose(yaw: number, pitch: number, dist?: number): void {
@@ -1988,6 +2107,33 @@ private roll = 0;
   /** Уклонение (двойное нажатие клавиши направления) */
   setOnDodge(cb: (() => void) | null): void {
     this.onDodge = cb;
+  }
+
+  /**
+   * Отклик на полученный удар: тряска камеры, флинч тела, красная вспышка
+   * по краям экрана. Вызывается слоем приложения (world.ts) из combat:hit —
+   * движок не знает про сокеты.
+   *
+   * Сила тряски растёт с уроном и гасится экспоненциально: одно и то же
+   * «-12» и «-120» не должны выглядеть одинаково.
+   */
+  hitFeedback(damage: number): void {
+    this.тряска = Math.min(0.5, 0.1 + Math.max(0, damage) / 90);
+    if (this.me) this.rigs.get(this.me.id)?.rig.triggerHurt?.();
+    const el = this.hitFlashEl;
+    if (el) {
+      // Рестарт CSS-анимации: снять класс, дать браузеру посчитать стиль,
+      // вернуть. Иначе подряд идущие удары не мигают повторно.
+      el.classList.remove('on');
+      void el.offsetWidth;
+      el.classList.add('on');
+    }
+  }
+
+  /** Победный клич: повышение уровня и закрытый квест. Мёртвый не празднует —
+   *  риг сам отбрасывает клич смертью. */
+  playVictory(): void {
+    if (this.me) this.rigs.get(this.me.id)?.rig.triggerVictory?.();
   }
 
   // ── События ввода ────────────────────────────────────────────
@@ -2202,12 +2348,15 @@ private roll = 0;
     // клиент не отклоняет законный темп и не спамит отказом «слишком быстро».
     this.attackCd = this.swingSeconds();
 
-    // Стадии связки: первый клик — прямой замах, повторный клик в окне —
-    // обратный. Третий клик подряд связку не продолжает: завершающая атака —
-    // это клик плюс навык (см. useSkill), поэтому счётчик чередуется 1, 2,
-    // 1, 2, пока окно не выйдет и связка не начнётся заново с первой.
+    // Стадии связки: первый клик — прямой замах, повторные клики в окне
+    // поднимают счётчик 1 → 2 → 3 — у настоящей модели под стадии лежат
+    // три разных файла (sword-shield-attack, -3, -4). Четвёртый клик в том же
+    // окне связку не продолжает: завершающая атака — это клик плюс навык
+    // (см. useSkill), поэтому счётчик сбрасывается на первую стадию.
     const now = performance.now();
-    this.comboStage = now - this.lastSwingAt < COMBO_WINDOW_MS && this.comboStage === 1 ? 2 : 1;
+    this.comboStage = now - this.lastSwingAt < COMBO_WINDOW_MS
+      ? (this.comboStage === 1 ? 2 : this.comboStage === 2 ? 3 : 1)
+      : 1;
     this.lastSwingAt = now;
 
     // Крючок для слоя приложения (туториал засчитывает замах).
@@ -2783,7 +2932,16 @@ private roll = 0;
       const py = id === this.me?.id
         ? (Number.isFinite(this.feetY) ? this.feetY : groundHeight(p.pos.x, p.pos.z))
         : (Number.isFinite(p.pos.y) ? p.pos.y : groundHeight(p.pos.x, p.pos.z));
-      b.rig.group.position.set(p.pos.x, py, p.pos.z);
+      // Сидит верхом: тело поднимается на высоту седла, иначе игрок стоит
+      // ВНУТРИ коня по пояс. Логическая позиция (me.pos.y) при этом остаётся
+      // на земле — физика, античит и камера считают от неё, как раньше.
+      const верхом = id === this.me?.id && this.mountЗверь !== null;
+      b.rig.group.position.set(p.pos.x, py + (верхом ? this.mountСедло : 0), p.pos.z);
+      // Конь стоит на земле под игроком: держатель переписывается каждый кадр
+      // вслед за телом, посадка внутри него (собранная собратьЗверя) не теряется.
+      if (верхом && this.mountДержатель) {
+        this.mountДержатель.position.set(p.pos.x, py, p.pos.z);
+      }
     }
 
     for (const [id, m] of this.entities.monsters) {
@@ -3428,8 +3586,15 @@ if (isMe && moving) {
         block: isMe && this.block,
         dead,
         swimming: b.kind === 'monster' ? mSwim : (isMe && this.swimming),
+        // Подкат (§385): поза держится ровно столько, сколько длится slideTimer.
+        sliding: isMe && this.slideTimer > 0,
       });
       if (b.kind === 'player' && isMe && this.attackAnim) b.rig.triggerAttack(this.attackStage);
+      // Миксер скакуна: конь под игроком живёт вне фауны, поэтому его кадр
+      // считается здесь, а не в тикатьЗверей. Галоп — по Shift, как и скорость.
+      if (isMe && this.mountЗверь) {
+        this.вестиСкакуна(dt, moving, moving && this.isSprinting());
+      }
     }
     this.attackAnim = false;
 
@@ -3448,16 +3613,19 @@ if (isMe && moving) {
     // ── Камера ──
     const swimCamOffset = this.swimming ? 0.4 : 0;
     const swimLevel = waterSurfaceY(me.pos.x, me.pos.z) ?? LAKE.level;
+    // Верхом тело поднято на седло (§400): взгляд и точка крепления камеры
+    // идут туда же, иначе игрок уезжает из кадра вверх при посадке.
+    const седло = this.mountЗверь ? this.mountСедло : 0;
     const targetY = this.swimming
       ? me.pos.y + 1.15                       // взгляд — на торс пловца, не над головой
-      : me.pos.y + 1.55 + (this.crouch ? -0.4 : 0);
+      : me.pos.y + 1.55 + седло + (this.crouch ? -0.4 : 0);
     // Стена ограничивает ЦЕЛЬ, камера доезжает плавно (§369): без этого
     // упор в стену дёргал бы камеру кадром, а исчезновение стены —
     // выстреливал бы её обратно на полную дистанцию.
     const разрешено = this.разрешённаяДистанция(me.pos, this.dist);
     const скорость = 1 - Math.exp(-CAMERA_PULL_RATE * dt);
     this.distCurrent += (разрешено - this.distCurrent) * скорость;
-    const camY = me.pos.y + 1.55 + swimCamOffset + Math.sin(this.pitch) * this.distCurrent;
+    const camY = me.pos.y + 1.55 + седло + swimCamOffset + Math.sin(this.pitch) * this.distCurrent;
     const camX = me.pos.x + Math.sin(this.yaw) * Math.cos(this.pitch) * this.distCurrent;
     const camZ = me.pos.z + Math.cos(this.yaw) * Math.cos(this.pitch) * this.distCurrent;
     // Страховка после сглаживания: коллайдеры — последняя инстанция, если
@@ -3475,6 +3643,21 @@ if (isMe && moving) {
       this.swimming ? swimLevel + 0.6 : -Infinity,
     );
     this.camera.position.set(cam.x, Math.max(camY, minY), cam.z);
+    // Отклик на удар: тряска камеры (§400). Сила гаснет экспоненциально, а
+    // смещение каждый кадр новое — иначе серия ударов читалась бы как один
+    // дёржок. Сдвиг идёт ДО lookAt: камера доворачивается на цель и тряска
+    // крутит вид, а не просто роняет точку. Пол под тряской не просаживаем.
+    if (this.тряска > 0.002) {
+      this.camera.position.x += (Math.random() - 0.5) * this.тряска;
+      this.camera.position.y = Math.max(
+        minY,
+        this.camera.position.y + (Math.random() - 0.5) * this.тряска,
+      );
+      this.camera.position.z += (Math.random() - 0.5) * this.тряска;
+      this.тряска *= Math.exp(-dt * 8);
+    } else {
+      this.тряска = 0;
+    }
     this.camera.lookAt(me.pos.x, targetY, me.pos.z);
     // Подсказка окружения (§370): кадр камеры установлен — лучи честны.
     this.updateEnvHint();
