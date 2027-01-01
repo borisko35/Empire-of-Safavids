@@ -91,10 +91,13 @@ function mount(): void {
       document.body.append(overlayEl);
     }
   }
-  // Повторное подписывание безвредно: respawn() пропускает запрос, пока
-  // ждём ответа сервера
-  document.getElementById('death-city')?.addEventListener('click', () => respawn(RESPAWN_TYPES.CITY));
-  document.getElementById('death-spot')?.addEventListener('click', () => respawn(RESPAWN_TYPES.SPOT));
+  // Свойства onclick, а не addEventListener: mount вызывается при каждом входе
+  // в мир, а кнопки переживают выход в меню. Прежний код добавлял кнопке ещё
+  // один обработчик на каждый вход.
+  const cityBtn = document.getElementById('death-city');
+  const spotBtn = document.getElementById('death-spot');
+  if (cityBtn) cityBtn.onclick = () => respawn(RESPAWN_TYPES.CITY);
+  if (spotBtn) spotBtn.onclick = () => respawn(RESPAWN_TYPES.SPOT);
 }
 
 /** Переподписать события сокета (после каждого socket.off()) */

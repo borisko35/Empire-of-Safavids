@@ -248,6 +248,7 @@
     "quests": "Quests",
     "inventory": "Bag",
     "loot": "Loot",
+    "ambush_loot": "Caravan loot",
     "block": "Blocked",
     "crit": "Critical hit!",
     "exit_game": "Back to menu",

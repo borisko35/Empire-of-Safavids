@@ -253,6 +253,16 @@ describe('У панели есть кнопка выхода', () => {
     expect(world).toMatch(/panel\.prepend\(btn\)/);
   });
 
+  it('ввод подключается один раз на страницу', () => {
+    // Выход в меню и новый вход снова зовут wireInput. Без флага обработчики
+    // наслаиваются: кнопка панели переключает её дважды и панель не открыть,
+    // навык срабатывает два раза, настройки слушают по два раза.
+    expect(world).toMatch(/let inputWired = false;/);
+    const wire = world.slice(world.indexOf('function wireInput'));
+    expect(wire.indexOf('if (inputWired) return;')).toBeGreaterThan(-1);
+    expect(wire.indexOf('if (inputWired) return;')).toBeLessThan(wire.indexOf("window.onkeydown"));
+  });
+
   it('повторный вызов не наслаивает кнопки', () => {
     // wireInput дергается при каждом входе в мир. Без проверки на
     // существующую кнопку в углу панели росла бы вторая «×» поверх первой.

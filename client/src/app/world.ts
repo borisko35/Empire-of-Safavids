@@ -1427,6 +1427,24 @@ function wireSocket(): void {
     }
   });
 
+  // Урон караула (§409): сервер шлёт сумму отдельным пакетом, а клиент его
+  // не слушал. Показываем рядом с целью.
+  socket.on('combat:soldiers', (r: { targetId: string; total: number }) => {
+    if (!world) return;
+    const target = world.monsters.get(r.targetId) ?? world.players.get(r.targetId);
+    if (!target || r.total <= 0) return;
+    world.addFloater(target.pos.x + 0.8, target.pos.z - 1, `-${r.total} ⚔`, '#d7c08a');
+  });
+
+  // Добыча с каравана после засады (§409): пакет был, подписки не было.
+  socket.on('ambush:won', ({ items }: { items: { itemId: string; qty: number; nameRu: string }[] }) => {
+    if (!items?.length) return;
+    const line = `${t('world.ambush_loot')}: ${items.map((i) => `${имяПредмета(i.itemId, i.nameRu)} ×${i.qty}`).join(', ')}`;
+    chatMessage(null, line, true);
+    toast(line, 'success');
+    void loadInventory();
+  });
+
   // Урон со временем и то, что сейчас висит на игроке.
   //
   // Отдельный пакет от combat:hit: там удар, здесь то, что длится
@@ -1956,7 +1974,15 @@ export function setBind(action: string, code: string): void {
   localStorage.setItem('eos_keybinds', JSON.stringify(saved));
 }
 
+// Ввод подключается один раз на страницу: выход в меню и новый вход в мир
+// вызывают wireInput снова, а прежние обработчики остаются. После второго
+// входа кнопка панели переключала её дважды (открыть и тут же закрыть),
+// навык срабатывал по два раза, а настройки слушали по два обработчика.
+let inputWired = false;
+
 function wireInput(): void {
+  if (inputWired) return;
+  inputWired = true;
   window.onkeydown = (e) => {
     if (chatVisible()) return;
     // Поле ввода в панели (поиск, имя, настройки): клавиши принадлежат полю,
