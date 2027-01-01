@@ -3,6 +3,7 @@
 // ============================================================
 
 import { DatabaseService } from './DatabaseService';
+import { CharacterService } from './CharacterService';
 import { POETRY_CHALLENGES } from '../systems/PoetryOfHafiz';
 import { logger } from '../utils/logger';
 
@@ -340,6 +341,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
 
 export class AchievementService {
   private db = DatabaseService.getInstance();
+  // Опыт - только через addExperience (§405): там множители, level-up и
+  // прирост статов. Прямой UPDATE characters SET experience обходил всё
+  // это - уровень не поднимался, пока не убьёшь монстра.
+  private readonly characters = new CharacterService();
 
   async getUnlocked(charId: string): Promise<AchievementDef[]> {
     const rows = await this.db.query<{ achievement_id: string }>(
@@ -460,10 +465,9 @@ export class AchievementService {
       );
     }
     if (def.reward_experience > 0) {
-      await this.db.query(
-        'UPDATE characters SET experience = experience + $1 WHERE id = $2',
-        [def.reward_experience, charId],
-      );
+      // Сбой опыта не роняет выдачу: достижение уже записано, золото
+      // ушло. Паттерн остальных источников (квесты, данжи, поручения).
+      await this.characters.addExperience(charId, def.reward_experience).catch(() => {});
     }
     logger.info(`[Achievement] ${charId} unlocked: ${achievementId}`);
     return true;

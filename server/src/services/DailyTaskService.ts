@@ -3,6 +3,7 @@
 // ============================================================
 
 import { DatabaseService } from './DatabaseService';
+import { CharacterService } from './CharacterService';
 import { PremiumSystem } from '../systems/PremiumSystem';
 import { AchievementService } from './AchievementService';
 import { logger } from '../utils/logger';
@@ -92,6 +93,10 @@ export const DAILY_TASKS: DailyTaskDef[] = [
 
 export class DailyTaskService {
   private db = DatabaseService.getInstance();
+  // Опыт - только через addExperience (§405): там множители, level-up и
+  // прирост статов. Прямой UPDATE обходил их - награда задания дня
+  // не поднимала уровень.
+  private readonly characters = new CharacterService();
 
 /**
  * Записать каталог из кода в таблицу daily_tasks.
@@ -276,7 +281,7 @@ export class DailyTaskService {
           await this.db.query('UPDATE characters SET gold = gold + $1 WHERE id = $2', [task.reward_gold, charId]);
         }
         if (task.reward_experience > 0) {
-          await this.db.query('UPDATE characters SET experience = experience + $1 WHERE id = $2', [task.reward_experience, charId]);
+          await this.characters.addExperience(charId, task.reward_experience).catch(() => {});
         }
         if (task.reward_item_id) {
           // ТУТ БЫЛО ПРИЧИНОЙ, ПОЧЕМУ ПРЕДМЕТ НИКОГДА НЕ ВЫДАВАЛСЯ.

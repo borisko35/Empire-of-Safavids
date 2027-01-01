@@ -38,10 +38,14 @@ function подменить(opts: {
   выданы?: string[];
   /** Строки leaderboard нет вовсе - персонаж ни разу не убил монстра */
   без_строки_рейтинга?: boolean;
-}): { service: AchievementService; запросы: string[]; вставки: string[] } {
+}): { service: AchievementService; запросы: string[]; вставки: string[]; addExperience: jest.Mock } {
   const service = new AchievementService();
   const запросы: string[] = [];
   const вставки: string[] = [];
+  // Опыт награды идёт через CharacterService.addExperience (§405), а не
+  // через SQL этого сервиса, поэтому подменяем дверь опыта отдельно от db.
+  const addExperience = jest.fn(async () => ({ leveledUp: false, newLevel: 1 }));
+  (service as unknown as { characters: unknown }).characters = { addExperience };
   (service as unknown as { db: unknown }).db = {
     query: jest.fn(async (sql: string) => {
       запросы.push(sql);
@@ -57,7 +61,6 @@ function подменить(opts: {
         return [];
       }
       if (/UPDATE characters SET gold/.test(sql)) { вставки.push('gold'); return []; }
-      if (/UPDATE characters SET experience/.test(sql)) { вставки.push('experience'); return []; }
       return [];
     }),
     queryOne: jest.fn(async (sql: string, params: unknown[] = []) => {
@@ -80,7 +83,7 @@ function подменить(opts: {
       return null;
     }),
   };
-  return { service, запросы, вставки };
+  return { service, запросы, вставки, addExperience };
 }
 
 describe('Условие достижения настоящее', () => {
@@ -202,20 +205,22 @@ describe('Условие достижения настоящее', () => {
 
 describe('Выдача сверяется с условием, а не с просьбой', () => {
   it('при невыполненном условии награда не платится', async () => {
-    const { service, вставки } = подменить({ счётчики: { parries: 9 } });
+    const { service, вставки, addExperience } = подменить({ счётчики: { parries: 9 } });
     const выдано = await service.checkAndUnlock(CHAR, 'ach_perfect_block');
-    expect({ выдано, вставок: вставки.length }).toEqual({ выдано: false, вставок: 0 });
+    expect({ выдано, вставок: вставки.length, вызовов_опыта: addExperience.mock.calls.length })
+      .toEqual({ выдано: false, вставок: 0, вызовов_опыта: 0 });
   });
 
   it('при выполненном условии выдаётся один раз и платится награда', async () => {
-    const { service, вставки } = подменить({ счётчики: { parries: 10 } });
+    const { service, вставки, addExperience } = подменить({ счётчики: { parries: 10 } });
     const выдано = await service.checkAndUnlock(CHAR, 'ach_perfect_block');
     expect({
       выдано,
       записано_достижение: вставки.filter(v => v === 'achievement').length,
       золото: вставки.filter(v => v === 'gold').length,
-      опыт: вставки.filter(v => v === 'experience').length,
-    }).toEqual({ выдано: true, записано_достижение: 1, золото: 1, опыт: 1 });
+      // Опыт идёт через addExperience - единственную дверь level-up (§405)
+      опыт_через_дверь: addExperience.mock.calls.length,
+    }).toEqual({ выдано: true, записано_достижение: 1, золото: 1, опыт_через_дверь: 1 });
   });
 
   it('уже выданное повторно не платится', async () => {

@@ -3,6 +3,7 @@
 // ============================================================
 
 import { DatabaseService } from './DatabaseService';
+import { CharacterService } from './CharacterService';
 import { logger } from '../utils/logger';
 
 export interface TowerRun {
@@ -24,6 +25,10 @@ const MIN_FLOOR_SECONDS = 10;
 
 export class EndGameService {
   private db = DatabaseService.getInstance();
+  // Опыт - только через addExperience (§405): там множители, level-up и
+  // прирост статов. Прямой UPDATE обходил их - прохождение этажа башни
+  // не поднимало уровень.
+  private readonly characters = new CharacterService();
 
   /** Сгенерировать этаж башни */
   getFloor(floor: number): TowerFloor {
@@ -86,7 +91,7 @@ export class EndGameService {
       await this.db.query('UPDATE characters SET gold = gold + $1 WHERE id = $2', [floorData.reward.gold, charId]);
     }
     if (floorData.reward.experience > 0) {
-      await this.db.query('UPDATE characters SET experience = experience + $1 WHERE id = $2', [floorData.reward.experience, charId]);
+      await this.characters.addExperience(charId, floorData.reward.experience).catch(() => {});
     }
     for (const itemId of floorData.reward.items) {
       // Та же ошибка, что была в DailyTaskService: таблицы

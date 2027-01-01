@@ -19,6 +19,7 @@ import { loadMediaPanel } from './media';
 import { loadGuild } from './guild';
 import { RARITY_COLORS, icon } from '../ui/icons';
 import { getStance, STANCES, STANCE_ORDER } from './stance';
+import { expRequiredForLevel } from '../../../shared/constants';
 
 // Словарь имён предметов для магазина УДАЛЁН намеренно.
 //
@@ -4204,7 +4205,11 @@ export async function loadCharacterPanel(): Promise<void> {
     }
   }
 
-  const expNext = expForLevel(ch.level + 1);
+  // Порог - серверная кривая level² × 100 (shared/constants, §405).
+  // Раньше здесь стояла своя 100 × level^1.6 и вызов с level + 1: панель
+  // персонажа показывала «опыт / следующий уровень» по другой формуле, чем
+  // полоса опыта в HUD (hud.ts refreshBars), и обе цифры были неверны.
+  const expNext = Math.max(1, expRequiredForLevel(ch.level));
   const pct = expNext > 0 ? Math.min(100, Math.round((ch.experience / expNext) * 100)) : 0;
 
   const attrs = ATTR_KEYS.map(({ key, i18n }) => {
@@ -4271,11 +4276,6 @@ function stanceSwitchScript(): string {
     'if(window.requestStance)window.requestStance(b.getAttribute("data-stance"));' +
     '});})();</script>'
   );
-}
-
-/** Порог опыта для следующего уровня (приблизительная кривая) */
-function expForLevel(level: number): number {
-  return Math.round(100 * Math.pow(level, 1.6));
 }
 
 // ── Рыбалка ─────────────────────────────────────────────────
@@ -4808,7 +4808,11 @@ export async function loadSkills(): Promise<void> {
         const name = translated && translated !== `skills.skill_${s.id}` ? translated : s.nameRu;
         const active = !!s.active;
         const tt = `${name} — ${t('badges.level')}${s.level} • ${t('world.mana')} ${s.manaCost} • ${t('world.stamina')} ${s.staminaCost} • ${t('skills.cooldown_label')}${s.cooldown}${t('common.seconds_short')}`;
-        return `<div class="inv-item skill-row" draggable="true" data-skill-id="${s.id}" title="${tt}"><span class="skill-row-icon">${icon(skillIcon(s as any) as any, 18)}</span><b>${name}</b> — ${t('badges.level')}${s.level} <div class="xp-bar"><div class="xp-fill" style="width:${Math.min(s.level * 10, 100)}%"></div></div> ⚡${s.manaCost} 🏃${s.staminaCost}`
+        // В строке одна полоса - настоящая из skillProgress (аргумент bar).
+        // Раньше рядом рисовалась вторая, ширина = level × 10%: выдуманная,
+        // к опыту навыка отношения не имеющая, - игрок видел две разные
+        // шкалы прогресса и не мог понять, какая правда (§405).
+        return `<div class="inv-item skill-row" draggable="true" data-skill-id="${s.id}" title="${tt}"><span class="skill-row-icon">${icon(skillIcon(s as any) as any, 18)}</span><b>${name}</b> — ${t('badges.level')}${s.level} ⚡${s.manaCost} 🏃${s.staminaCost}`
           + ` <button class="inv-action" data-assign="${s.id}">${t('skills.assign_socket')}</button>`
           + (active ? ` <button class="inv-action" data-activate="${s.id}">${t('skills.skill_activate')}</button>`
                     : ` <i class="tag">${t('skills.skill_passive_badge')}</i>`)

@@ -141,16 +141,20 @@ router.post('/finish', authMiddleware, async (req: any, res) => {
     const забрано = poetry.claimReward(gameId);
     if (!забрано) { res.status(409).json({ error: 'already_claimed' }); return; }
 
-    // Оплата и счётчик - одним UPDATE. Разными запросами был бы зазор,
-    // в котором награда начислена, а счётчик нет: достижение «Поэт
-    // Шираза» осталось бы несчитанным навсегда.
-    const оплата = await db.queryOne<{ gold: number; experience: number }>(
+    // Оплата: золото одним UPDATE, опыт - через addExperience (§405).
+    // Раньше оба шли одним UPDATE characters SET gold..., experience...:
+    // золото оказалось начислено честно, а опыт мимо единственной двери -
+    // без множителей, без level-up и без прироста статов.
+    const оплата = await db.queryOne<{ gold: number }>(
       `UPDATE characters
-          SET gold = gold + $1, experience = experience + $2
-        WHERE id = $3
-      RETURNING gold, experience`,
-      [забрано.reward.gold, забрано.reward.experience, characterId],
+          SET gold = gold + $1
+        WHERE id = $2
+      RETURNING gold`,
+      [забрано.reward.gold, characterId],
     );
+    await new CharacterService()
+      .addExperience(characterId, забрано.reward.experience)
+      .catch(() => null);
 
     try {
       await leaderboard.increment(characterId, { poetryCompleted: 1 });
@@ -159,7 +163,7 @@ router.post('/finish', authMiddleware, async (req: any, res) => {
         success: true,
         reward: забрано.reward,
         gold: Number(оплата?.gold ?? 0),
-        experience: Number(оплата?.experience ?? 0),
+        experience: забрано.reward.experience,
         achievements: новые,
       });
     } catch (err) {
@@ -181,7 +185,7 @@ router.post('/finish', authMiddleware, async (req: any, res) => {
         success: true,
         reward: забрано.reward,
         gold: Number(оплата?.gold ?? 0),
-        experience: Number(оплата?.experience ?? 0),
+        experience: забрано.reward.experience,
         achievements: [],
         counterSaved: false,
       });
