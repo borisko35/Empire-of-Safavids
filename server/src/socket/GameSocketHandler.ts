@@ -52,6 +52,7 @@ import { WorldEventSystem } from '../systems/WorldEventSystem';
 import { recordBossHit, emptyBossMemory } from '../systems/BossAdaptation';
 import { турниры } from '../systems/TournamentService';
 import { осада } from '../systems/SiegeOnboarding';
+import { стрельбище } from '../systems/ArcheryContest';
 import { SiegeSystem } from '../systems/SiegeSystem';
 import { TerritoryBonuses } from '../systems/TerritoryBonuses';
 import { PartySystem } from '../systems/PartySystem';
@@ -2912,6 +2913,11 @@ private territory = TerritoryBonuses.getInstance();
       // «Осада Тебриза» (§416): счёт врагов и награда после пятого
       await осада.onMonsterDefeated(monsterCtx.instanceId, attacker.id).catch((e: unknown) => {
         logger.error('Siege onboarding failed:', e);
+      });
+    } else if (стрельбище.isArcheryInstance(monsterCtx.instanceId)) {
+      // Стрельбище Исфахана (§418): счёт мишеней и рекорд времени
+      await стрельбище.onTargetDefeated(monsterCtx.instanceId, attacker.id).catch((e: unknown) => {
+        logger.error('Archery contest failed:', e);
       });
     }
 

@@ -1417,6 +1417,19 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "archery": {
+    "title": "Isfahan Archery Range",
+    "start": "Start shooting",
+    "active": "Shooting in progress",
+    "progress": "Targets hit: {kills} of {total}",
+    "best": "Best time: {ms} s",
+    "no_best": "No record yet",
+    "finished": "Finished in {s} s",
+    "new_best": "New record!",
+    "reward": "Reward: {gold} gold · {exp} exp",
+    "place": "Range: {x}, {z}",
+    "start_failed": "Need a bow and a place at the Isfahan range"
+  },
   "living_history": {
     "title": "Living History of the Safavids",
     "choose": "Make a choice",

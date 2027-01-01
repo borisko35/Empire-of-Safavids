@@ -29,6 +29,7 @@ import { SIEGE_MONSTER_ID, SIEGE_TOTAL, SIEGE_QUEST_ID, SIEGE_REWARD_GOLD, SIEGE
 import { MONSTERS_DATABASE } from '../data/monsters';
 import { HISTORICAL_EVENTS } from '../data/historicalEvents';
 import { FACTIONS } from '../services/ReputationService';
+import { ARCHERY_TARGET_ID, ARCHERY_TARGETS, ARCHERY_MIN_RANGE, archeryTargetPositions, archeryCenter, ARCHERY_ID } from '../systems/ArcheryContest';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -163,6 +164,41 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Стрельбище Исфахана (§418)', () => {
+  it('мишени стоят в ряд, цель — лук', () => {
+    expect(ARCHERY_TARGETS).toBe(5);
+    expect(MONSTERS_DATABASE[ARCHERY_TARGET_ID]).toBeDefined();
+    expect(MONSTERS_DATABASE[ARCHERY_TARGET_ID].aggroRange).toBe(0);
+    expect(ARCHERY_MIN_RANGE).toBeGreaterThan(2.5);
+    const pts = archeryTargetPositions();
+    expect(pts.length).toBe(ARCHERY_TARGETS);
+    const c = archeryCenter();
+    expect(Number.isFinite(c.x) && Number.isFinite(c.z)).toBe(true);
+    expect(new Set(pts.map(p => p.x)).size).toBe(ARCHERY_TARGETS);
+    expect(ARCHERY_ID).toBe('archery_isfahan');
+  });
+
+  it('стрельба проверяется сервером: лук, место и подсчёт мишеней', () => {
+    const src = читать('server/src/systems/ArcheryContest.ts');
+    const socket = читать('server/src/socket/GameSocketHandler.ts');
+    const loop = читать('server/src/systems/GameLoop.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    must(/range < ARCHERY_MIN_RANGE/.test(src), 'стрелять можно без лука');
+    must(/spawnMonster\(monster, p, character\.serverId/.test(src), 'мишени не появляются');
+    must(/onTargetDefeated/.test(src), 'нет подсчёта мишеней');
+    must(/addGoldReward\(owner, ARCHERY_REWARD_GOLD\)/.test(src), 'награда мимо addGoldReward');
+    must(/стрельбище\.attachAI\(/.test(loop), 'стрельбище не подключено к ИИ');
+    must(/стрельбище\.isArcheryInstance\(monsterCtx\.instanceId\)/.test(socket), 'убийство мишени не засчитывается');
+    must(/gameRouter\.get\('\/archery'/.test(routes), 'нет маршрута стрельбища');
+    must(/gameRouter\.post\('\/archery\/start'/.test(routes), 'нет старта стрельбы');
+    must(/api\.archeryStart\(characterId\)/.test(panel), 'кнопка старта не подключена');
+    must(/renderArchery\(box, charId\)/.test(panel), 'раздел не вызван в панели задач');
+    must(/archeryStart: \(characterId: string\)/.test(apiSrc), 'клиент не зовёт старт стрельбы');
   });
 });
 

@@ -1417,6 +1417,19 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "archery": {
+    "title": "İsfahan atıcılıq meydançası",
+    "start": "Atəşi başlat",
+    "active": "Atəş gedir",
+    "progress": "Vurulan hədəflər: {total} dənə {kills}",
+    "best": "Ən yaxşı vaxt: {ms} s",
+    "no_best": "Hələ rekord yoxdur",
+    "finished": "Atış {s} s-də bitdi",
+    "new_best": "Yeni rekord!",
+    "reward": "Mükafat: {gold} qızıl · {exp} təcrübə",
+    "place": "Meydança: {x}, {z}",
+    "start_failed": "Yay və İsfahanda meydançada yer lazımdır"
+  },
   "living_history": {
     "title": "Səfəvilərin canlı tarixi",
     "choose": "Seçim et",

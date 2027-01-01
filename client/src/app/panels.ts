@@ -2749,6 +2749,8 @@ async function loadTasks(): Promise<void> {
     try { await renderWelcome(box, charId); } catch { /* приветственные награды не обязаны доезжать */ }
     // Конные турниры и праздники (§414)
     try { await renderTournaments(box, charId); } catch { /* турниры не обязаны доезжать */ }
+    // Стрельбище Исфахана (§418)
+    try { await renderArchery(box, charId); } catch { /* стрельбище не обязано доезжать */ }
     if (!data.tasks.length) {
       const empty = document.createElement('div');
       empty.className = 'lb-empty';
@@ -2968,6 +2970,60 @@ async function renderTournaments(box: HTMLElement, characterId: string): Promise
     row.append(btn);
     box.append(row);
   }
+}
+
+// ── Стрельбище Исфахана ─────────────────────────────────────
+
+async function renderArchery(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.archery(characterId);
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('archery.title');
+  box.append(head);
+
+  const best = data.bestMs === null ? t('archery.no_best') : t('archery.best').replace('{ms}', formatRaceTime(data.bestMs));
+  const info = document.createElement('div');
+  info.className = 'lb-empty';
+  info.textContent = `${best} · ${t('archery.place').replace('{x}', String(Math.round(data.center.x))).replace('{z}', String(Math.round(data.center.z)))} · ${t('tournament.reward').replace('{gold}', String(data.rewardGold)).replace('{exp}', String(data.rewardExp))}`;
+  box.append(info);
+
+  if (data.active) {
+    const row = document.createElement('div');
+    row.className = 'friend-entry';
+    const left = Math.max(0, Math.round((data.active.endsAt - Date.now()) / 1000));
+    row.innerHTML = `<span class="friend-name">${t('archery.active')}</span>` +
+      `<span class="friend-info">${t('archery.progress').replace('{kills}', String(data.active.kills)).replace('{total}', String(data.active.total))} · ${left}s</span>`;
+    box.append(row);
+    window.setTimeout(() => { if (box.isConnected) void loadTasks(); }, 1500);
+  }
+
+  if (data.result) {
+    const res = document.createElement('div');
+    res.className = 'lb-empty';
+    res.textContent = t('archery.finished').replace('{s}', formatRaceTime(data.result.ms)) +
+      (data.result.newBest ? ` · ${t('archery.new_best')}` : '');
+    box.append(res);
+  }
+
+  const row = document.createElement('div');
+  row.className = 'friend-entry';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'region-travel';
+  btn.textContent = t('archery.start');
+  btn.disabled = Boolean(data.active);
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      await api.archeryStart(characterId);
+      await loadTasks();
+    } catch {
+      toast(t('archery.start_failed'), 'error');
+      btn.disabled = false;
+    }
+  };
+  row.append(btn);
+  box.append(row);
 }
 
 // ── Питомцы ────────────────────────────────────────────────

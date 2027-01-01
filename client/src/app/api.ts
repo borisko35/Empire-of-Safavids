@@ -614,6 +614,22 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  archery: (characterId: string) =>
+    req<{
+      bestMs: number | null;
+      active: { kills: number; total: number; endsAt: number } | null;
+      result: { ms: number; newBest: boolean; rewarded: boolean } | null;
+      center: { x: number; z: number };
+      timeLimitMs: number;
+      rewardGold: number;
+      rewardExp: number;
+    }>(`/api/game/archery?characterId=${encodeURIComponent(characterId)}`),
+
+  archeryStart: (characterId: string) =>
+    req<{ success: boolean; endsAt: number; targets: { x: number; z: number }[] }>('/api/game/archery/start', {
+      method: 'POST', body: JSON.stringify({ characterId }),
+    }),
+
   history: (characterId: string) =>
     req<{
       totalChoices: number;
