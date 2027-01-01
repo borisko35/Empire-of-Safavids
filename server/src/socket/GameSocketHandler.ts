@@ -49,6 +49,7 @@ import { professionOf } from '../services/ProfessionService';
 import { STANCES, isCombatStance, PARRY_STUN_MS, type CombatStance } from '../systems/CombatStance';
 import { DungeonService } from '../systems/DungeonService';
 import { WorldEventSystem } from '../systems/WorldEventSystem';
+import { recordBossHit, emptyBossMemory } from '../systems/BossAdaptation';
 import { SiegeSystem } from '../systems/SiegeSystem';
 import { TerritoryBonuses } from '../systems/TerritoryBonuses';
 import { PartySystem } from '../systems/PartySystem';
@@ -2615,6 +2616,16 @@ private territory = TerritoryBonuses.getInstance();
         this.forceDisconnect(attacker.id, 'Анти-чит: damage hack');
         return;
       }
+    }
+
+    // Адаптивный босс (§413): запоминает, бьёт ли группа вплотную или
+    // издали и какими навыками. Стойка пересчитывается при выборе способности.
+    if ((monsterCtx.definition.type === 'boss' || monsterCtx.definition.type === 'world_boss') && attackerPos) {
+      if (!monsterCtx.bossMemory) monsterCtx.bossMemory = emptyBossMemory();
+      recordBossHit(monsterCtx.bossMemory, {
+        distance: Math.hypot(attackerPos.x - monsterCtx.position.x, attackerPos.z - monsterCtx.position.z),
+        usedSkill: action.actionType === 'skill' || Boolean(action.skillId),
+      });
     }
 
     // Ломающаяся броня (§374): ступень износа, пройденная этим ударом.

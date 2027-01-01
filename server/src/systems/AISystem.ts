@@ -7,6 +7,7 @@ import { MonsterDefinition } from '../data/monsters';
 import { logger } from '../utils/logger';
 import { isDeepWater } from '../utils/spawn';
 import { combatReachMod, type Weather } from './WorldTimeSystem';
+import { bossSkillBonus, bossStance, emptyBossMemory, type BossMemory } from './BossAdaptation';
 import { groundHeight } from '../../../shared/terrainHeight';
 import { WORLD_HALF } from '../../../shared/water';
 
@@ -61,6 +62,8 @@ export interface AIContext {
    * респавн приходит с целой бронёй без отдельного кода сброса.
    */
   armorHits: number;
+  /** Память адаптивного босса (§413): как группа бьёт босса */
+  bossMemory?: BossMemory;
 }
 
 export interface AIAction {
@@ -150,6 +153,7 @@ export class AISystem {
       lastStateChange: Date.now(),
       shardId,
       armorHits: 0,
+      bossMemory: emptyBossMemory(),
     };
 
     this.contexts.set(instanceId, ctx);
@@ -460,7 +464,20 @@ export class AISystem {
       );
     });
     if (available.length === 0) return null;
-    if (available.length === 1) return available[0];
+
+    // Адаптивный босс (§413): добавляет копии способностей, полезных
+    // против манеры группы. Обычные монстры идут как были.
+    const босс = ctx.definition.type === 'boss' || ctx.definition.type === 'world_boss';
+    const стойка = босс ? bossStance(ctx.bossMemory ?? emptyBossMemory(), ctx.aggroTable.size) : 'balanced';
+    let выборка = available;
+    if (стойка !== 'balanced') {
+      выборка = [];
+      for (const skill of available) {
+        const bonus = Math.max(1, Math.floor(bossSkillBonus(skill, стойка)));
+        for (let i = 0; i < bonus; i++) выборка.push(skill);
+      }
+    }
+    if (выборка.length === 1) return выборка[0];
 
     // Случайный выбор с весом по урону — ровно то, что обещал комментарий до
     // него: код брал самый сильный из готовых, и разнообразия не было вовсе.
@@ -469,15 +486,15 @@ export class AISystem {
     // призыв), и при весе ровно по урону они выпадали бы с вероятностью ноль, то
     // есть поле снова стало бы мёртвым. Рык весит 1 и выпадает редко.
     let суммаВесов = 0;
-    for (const skill of available) суммаВесов += this.весНавыка(skill);
+    for (const skill of выборка) суммаВесов += this.весНавыка(skill);
     let roll = Math.random() * суммаВесов;
-    for (const skill of available) {
+    for (const skill of выборка) {
       roll -= this.весНавыка(skill);
       if (roll <= 0) return skill;
     }
     // Сумма весов и roll одного порядка, но из-за округления дробей кубик мог
     // не выпасть ни на одном: тогда берётся первый готовый.
-    return available[0];
+    return выборка[0];
   }
 
   /**

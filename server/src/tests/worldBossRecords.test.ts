@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { stripComments } from './helpers/stripCode';
 import { DYNAMIC_EVENTS } from '../data/dynamicEvents';
 import { MONSTERS_DATABASE } from '../data/monsters';
+import { bossStance, bossSkillBonus, emptyBossMemory, recordBossHit } from '../systems/BossAdaptation';
 
 const repoRoot = join(__dirname, '..', '..', '..');
 const read = (p: string): string => readFileSync(join(repoRoot, p), 'utf-8');
@@ -139,5 +140,40 @@ describe('Динамические мировые события (§411)', () =>
     expect(client).toMatch(/world_event\.event_started/);
     expect(client).toMatch(/world_event\.event_completed/);
     expect(client).toMatch(/world_event\.event_failed/);
+  });
+});
+
+describe('Адаптивные боссы (§413)', () => {
+  it('стойка меняется по манере группы', () => {
+    const far = emptyBossMemory();
+    for (let i = 0; i < 4; i++) recordBossHit(far, { distance: 12, usedSkill: true });
+    expect(bossStance(far, 1)).toBe('anti_range');
+    expect(far.skillHits).toBe(4);
+
+    const close = emptyBossMemory();
+    for (let i = 0; i < 4; i++) recordBossHit(close, { distance: 2, usedSkill: false });
+    expect(bossStance(close, 1)).toBe('anti_melee');
+
+    const one = emptyBossMemory();
+    expect(bossStance(one, 3)).toBe('anti_group');
+    expect(bossStance(emptyBossMemory(), 1)).toBe('balanced');
+  });
+
+  it('в стойке босс чаще берёт подходящие способности', () => {
+    const aoe = { damage: 100, range: 0, aoe: true };
+    const melee = { damage: 100, range: 2, aoe: false };
+    const far = { damage: 100, range: 15, aoe: false, effect: 'slow' };
+    expect(bossSkillBonus(aoe, 'anti_melee')).toBeGreaterThan(bossSkillBonus(melee, 'anti_melee'));
+    expect(bossSkillBonus(far, 'anti_range')).toBeGreaterThan(bossSkillBonus(melee, 'anti_range'));
+    expect(bossSkillBonus(aoe, 'anti_group')).toBeGreaterThan(bossSkillBonus(melee, 'anti_group'));
+    expect(bossSkillBonus(melee, 'balanced')).toBe(1);
+  });
+
+  it('удар по боссу записывается, выбор навыка читает стойку', () => {
+    const ai = src('server/src/systems/AISystem.ts');
+    const socket = src('server/src/socket/GameSocketHandler.ts');
+    expect(socket).toMatch(/recordBossHit\(monsterCtx\.bossMemory/);
+    expect(ai).toMatch(/bossStance\(ctx\.bossMemory \?\? emptyBossMemory\(\), ctx\.aggroTable\.size\)/);
+    expect(ai).toMatch(/bossSkillBonus\(skill, стойка\)/);
   });
 });
