@@ -1396,7 +1396,10 @@
   },
   "world_event": {
     "boss_started": "A world boss has appeared: {name}",
-    "boss_defeated": "The world boss has been defeated"
+    "boss_defeated": "The world boss has been defeated",
+    "event_started": "World event: {name}",
+    "event_completed": "Event complete: {name}",
+    "event_failed": "Event faded: {name}"
   },
   "craft": {
     "blacksmithing": "Blacksmithing",

@@ -1396,7 +1396,10 @@
   },
   "world_event": {
     "boss_started": "Dünya bossu peyda oldu: {name}",
-    "boss_defeated": "Dünya bossu dəstəldi"
+    "boss_defeated": "Dünya bossu dəstəldi",
+    "event_started": "Dünyada hadisə: {name}",
+    "event_completed": "Hadisə tamamlandı: {name}",
+    "event_failed": "Hadisə söndü: {name}"
   },
   "craft": {
     "blacksmithing": "Dəmirçılıq",

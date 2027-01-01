@@ -1332,7 +1332,19 @@ function wireSocket(): void {
   // Мировые события: выход босса и его гибель. Состав полей — из
   // WorldEventSystem.announce: started несёт nameRu, defeated — нет,
   // поэтому у defeated своя фраза без имени.
-  socket.on(SERVER_EVENTS.WORLD_EVENT, (e: { status?: string; nameRu?: string }) => {
+  socket.on(SERVER_EVENTS.WORLD_EVENT, (e: { status?: string; kind?: string; nameRu?: string }) => {
+    // Динамические события (§411): нападение, восстание, нашествие
+    if (e?.kind === 'dynamic') {
+      if (!e.nameRu) return;
+      if (e.status === 'started') {
+        toast(t('world_event.event_started').replace('{name}', e.nameRu), 'error');
+      } else if (e.status === 'completed') {
+        toast(t('world_event.event_completed').replace('{name}', e.nameRu), 'success');
+      } else if (e.status === 'expired') {
+        toast(t('world_event.event_failed').replace('{name}', e.nameRu), 'info');
+      }
+      return;
+    }
     if (e?.status === 'started') {
       if (!e.nameRu) return;
       toast(t('world_event.boss_started').replace('{name}', e.nameRu), 'error');

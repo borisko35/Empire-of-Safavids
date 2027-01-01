@@ -15,11 +15,18 @@ import { DatabaseService } from '../services/DatabaseService';
 // leaderboard - там же убийства, парирования, стихи, шахматы, крафт.
 import { LeaderboardService } from '../services/LeaderboardService';
 import { logger } from '../utils/logger';
+import { DYNAMIC_EVENTS, dynamicEventById, type DynamicEventDef } from '../data/dynamicEvents';
+import { getRegionSpawn } from '../../../shared/constants';
 
 // Расписание: первое событие через 10 минут после старта сервера,
 // далее каждые 3 часа
 const FIRST_EVENT_DELAY_MS = 10 * 60 * 1000;
 const EVENT_INTERVAL_MS = 3 * 60 * 60 * 1000;
+// Динамические события (§411): первое через 5 минут после старта, затем
+// каждые 20 минут. Мировой босс идёт по своему расписанию отдельно.
+const FIRST_DYNAMIC_DELAY_MS = 5 * 60 * 1000;
+const DYNAMIC_INTERVAL_MS = 20 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 
 /**
  * Единственный мировой босс. Захардкожен и раньше; теперь его идентификатор
@@ -31,6 +38,16 @@ const WORLD_BOSS_ID = 'world_boss_simurgh';
 interface ActiveBoss {
   instanceId: string;
   bossId: string;
+}
+
+/** Отряд динамического события на одном шарде */
+interface DynamicShardState {
+  defId: string;
+  shardId: string;
+  instances: Set<string>;
+  total: number;
+  /** characterId → сколько монстров события убил */
+  participants: Map<string, number>;
 }
 
 export interface WorldEventState {
@@ -52,6 +69,11 @@ export class WorldEventSystem {
   private bosses = new Map<string, ActiveBoss>();
   private startedAt: number | null = null;
   private nextEventAt = Date.now() + FIRST_EVENT_DELAY_MS;
+  /** Активное динамическое событие (§411) и его отряды по шардам */
+  private currentDynamic: { defId: string; startedAt: number; endsAt: number } | null = null;
+  private dynamicShards = new Map<string, DynamicShardState>();
+  private nextDynamicAt = Date.now() + FIRST_DYNAMIC_DELAY_MS;
+  private dynamicIndex = 0;
   private onAnnounce: ((payload: Record<string, unknown>) => void) | null = null;
   private getActiveShards: () => string[] = () => [];
 
@@ -193,8 +215,139 @@ export class WorldEventSystem {
     ).catch((e) => logger.warn(`[WorldEvent] не удалось отметить босса живым: ${e}`));
   }
 
+  /** Живой монстр динамического события? */
+  isDynamicInstance(instanceId: string): boolean {
+    for (const st of this.dynamicShards.values()) {
+      if (st.instances.has(instanceId)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Монстр события убит. Засчитываем вклад участнику; когда отряд шарда
+   * добит — платим всем участникам и объявляем победу шарду.
+   */
+  async onDynamicMonsterDefeated(instanceId: string, killerId: string): Promise<void> {
+    if (!this.currentDynamic) return;
+    const def = dynamicEventById(this.currentDynamic.defId);
+    if (!def) return;
+    for (const [shardId, st] of this.dynamicShards) {
+      if (!st.instances.has(instanceId)) continue;
+      st.instances.delete(instanceId);
+      st.participants.set(killerId, (st.participants.get(killerId) ?? 0) + 1);
+      const left = st.instances.size;
+      if (left > 0) {
+        this.announce({
+          kind: 'dynamic', status: 'progress', defId: def.id, nameRu: def.nameRu,
+          shardId, region: def.region, left, total: st.total, endsAt: this.currentDynamic.endsAt,
+        });
+        return;
+      }
+      // Отряд шарда добит
+      await this.finishDynamicShard(shardId, st, def, 'completed');
+      this.dynamicShards.delete(shardId);
+      if (this.dynamicShards.size === 0) {
+        this.currentDynamic = null;
+        this.nextDynamicAt = Date.now() + DYNAMIC_INTERVAL_MS;
+      }
+      return;
+    }
+  }
+
+  private async finishDynamicShard(
+    shardId: string,
+    st: DynamicShardState,
+    def: DynamicEventDef,
+    status: 'completed' | 'expired',
+  ): Promise<void> {
+    if (status === 'completed') {
+      for (const id of st.participants.keys()) {
+        await this.characters.addGoldReward(id, def.rewardGold).catch(() => {});
+        await this.characters.addExperience(id, def.rewardExp).catch(() => {});
+      }
+    }
+    this.announce({
+      kind: 'dynamic', status, defId: def.id, nameRu: def.nameRu,
+      shardId, region: def.region, total: st.total,
+      participants: st.participants.size,
+    });
+    logger.info(`[WorldEvent] Dynamic ${def.id} ${status} on ${shardId} (participants: ${st.participants.size})`);
+  }
+
+  /** Запустить одно динамическое событие на всех активных шардах */
+  private spawnDynamic(): void {
+    if (!this.ai) return;
+    const shards = this.getActiveShards();
+    if (!shards.length) {
+      this.nextDynamicAt = Date.now() + MINUTE_MS;
+      return;
+    }
+    const def = DYNAMIC_EVENTS[this.dynamicIndex % DYNAMIC_EVENTS.length];
+    this.dynamicIndex++;
+    const monster = MONSTERS_DATABASE[def.monsterId];
+    if (!monster) {
+      logger.warn(`[WorldEvent] Dynamic ${def.id}: монстра ${def.monsterId} нет в данных`);
+      this.nextDynamicAt = Date.now() + DYNAMIC_INTERVAL_MS;
+      return;
+    }
+    const base = getRegionSpawn(def.region);
+    const startedAt = Date.now();
+    const endsAt = startedAt + def.durationMs;
+    this.currentDynamic = { defId: def.id, startedAt, endsAt };
+    this.dynamicShards.clear();
+    for (const shardId of shards) {
+      const instances = new Set<string>();
+      for (let i = 0; i < def.count; i++) {
+        const angle = (i / def.count) * Math.PI * 2;
+        const pos = {
+          x: base.x + Math.cos(angle) * def.radius,
+          y: 0,
+          z: base.z + Math.sin(angle) * def.radius,
+        };
+        const ctx = this.ai.spawnMonster(monster, pos, shardId);
+        instances.add(ctx.instanceId);
+      }
+      this.dynamicShards.set(shardId, {
+        defId: def.id, shardId, instances, total: def.count, participants: new Map(),
+      });
+      this.announce({
+        kind: 'dynamic', status: 'started', defId: def.id, nameRu: def.nameRu,
+        shardId, region: def.region, position: { x: base.x, y: 0, z: base.z },
+        total: def.count, endsAt, descRu: def.descRu,
+      });
+    }
+    logger.info(`[WorldEvent] Dynamic ${def.id} started on ${shards.length} shard(s)`);
+  }
+
+  /** Срок события вышел: убираем оставшихся монстров и объявляем об этом */
+  private expireDynamic(): void {
+    const id = this.currentDynamic?.defId;
+    const def = id ? dynamicEventById(id) : null;
+    for (const [shardId, st] of this.dynamicShards) {
+      if (this.ai) {
+        for (const instanceId of st.instances) this.ai.removeInstance(instanceId);
+      }
+      if (def) {
+        this.announce({
+          kind: 'dynamic', status: 'expired', defId: def.id, nameRu: def.nameRu,
+          shardId, region: def.region, total: st.total,
+        });
+      }
+    }
+    this.dynamicShards.clear();
+    this.currentDynamic = null;
+    this.nextDynamicAt = Date.now() + DYNAMIC_INTERVAL_MS;
+  }
+
   private async tick(): Promise<void> {
-    if (!this.ai || Date.now() < this.nextEventAt) return;
+    if (!this.ai) return;
+    // Динамические события идут своим чередом, независимо от босса.
+    if (this.currentDynamic) {
+      if (Date.now() >= this.currentDynamic.endsAt) this.expireDynamic();
+    } else if (Date.now() >= this.nextDynamicAt) {
+      this.spawnDynamic();
+    }
+    if (Date.now() < this.nextEventAt) return;
     for (const shardId of this.getActiveShards()) {
       if (!this.bosses.has(shardId)) {
         this.spawnBoss(shardId);

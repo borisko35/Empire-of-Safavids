@@ -1396,7 +1396,10 @@
   },
   "world_event": {
     "boss_started": "Появился мировой босс: {name}",
-    "boss_defeated": "Мировой босс повержен"
+    "boss_defeated": "Мировой босс повержен",
+    "event_started": "Событие в мире: {name}",
+    "event_completed": "Событие завершено: {name}",
+    "event_failed": "Событие угасло: {name}"
   },
   "craft": {
     "blacksmithing": "Кузнечное дело",

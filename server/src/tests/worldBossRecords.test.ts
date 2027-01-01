@@ -10,6 +10,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './helpers/stripCode';
+import { DYNAMIC_EVENTS } from '../data/dynamicEvents';
+import { MONSTERS_DATABASE } from '../data/monsters';
 
 const repoRoot = join(__dirname, '..', '..', '..');
 const read = (p: string): string => readFileSync(join(repoRoot, p), 'utf-8');
@@ -92,5 +94,50 @@ describe('Мировые боссы: идентификатор босса од�
     // Иначе при победе нечем заполнить колонку boss_id
     expect(world).toMatch(/interface ActiveBoss/);
     expect(world).toMatch(/instanceId: string;\s*bossId: string;/);
+  });
+});
+
+describe('Динамические мировые события (§411)', () => {
+  it('пять событий: нападение, восстание, нашествие, торговый путь, осада', () => {
+    expect(DYNAMIC_EVENTS.length).toBeGreaterThanOrEqual(5);
+    const ids = DYNAMIC_EVENTS.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const e of DYNAMIC_EVENTS) {
+      const monster = MONSTERS_DATABASE[e.monsterId];
+      expect({ id: e.id, монстр: Boolean(monster) }).toEqual({ id: e.id, монстр: true });
+      expect({ id: e.id, регион: e.region, у_монстра: monster.region })
+        .toEqual({ id: e.id, регион: e.region, у_монстра: e.region });
+      expect(e.count).toBeGreaterThan(0);
+      expect(e.durationMs).toBeGreaterThan(0);
+      expect(e.rewardGold).toBeGreaterThan(0);
+      expect(e.rewardExp).toBeGreaterThan(0);
+      expect(e.nameRu.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('планировщик крутит события без участия игрока', () => {
+    expect(world).toMatch(/DYNAMIC_EVENTS\[this\.dynamicIndex % DYNAMIC_EVENTS\.length\]/);
+    expect(world).toMatch(/private spawnDynamic\(\)/);
+    expect(world).toMatch(/this\.spawnDynamic\(\)/);
+    expect(world).toMatch(/private expireDynamic\(\)/);
+    expect(world).toMatch(/ai\.removeInstance\(instanceId\)/);
+  });
+
+  it('убийство монстра события засчитывается и платит участникам', () => {
+    const socket = src('server/src/socket/GameSocketHandler.ts');
+    expect(socket).toMatch(/isDynamicInstance\(monsterCtx\.instanceId\)/);
+    expect(socket).toMatch(/onDynamicMonsterDefeated\(monsterCtx\.instanceId, attacker\.id\)/);
+    const kill = world.slice(world.indexOf('async onDynamicMonsterDefeated'), world.indexOf('private async finishDynamicShard'));
+    expect(kill).toMatch(/st\.participants\.set\(killerId/);
+    expect(world).toMatch(/addGoldReward\(id, def\.rewardGold\)/);
+    expect(world).toMatch(/addExperience\(id, def\.rewardExp\)/);
+  });
+
+  it('клиент показывает старт, победу и провал события', () => {
+    const client = src('client/src/app/world.ts');
+    expect(client).toMatch(/e\?\.kind === 'dynamic'/);
+    expect(client).toMatch(/world_event\.event_started/);
+    expect(client).toMatch(/world_event\.event_completed/);
+    expect(client).toMatch(/world_event\.event_failed/);
   });
 });

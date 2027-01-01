@@ -2879,6 +2879,11 @@ private territory = TerritoryBonuses.getInstance();
       await this.worldEvents.onBossDefeated(monsterCtx.instanceId, attacker.id).catch((e: unknown) => {
         logger.error('World event reward failed:', e);
       });
+    } else if (this.worldEvents.isDynamicInstance(monsterCtx.instanceId)) {
+      // Динамическое событие (§411): вклад участника и общая награда
+      await this.worldEvents.onDynamicMonsterDefeated(monsterCtx.instanceId, attacker.id).catch((e: unknown) => {
+        logger.error('Dynamic world event failed:', e);
+      });
     }
 
     // Данж: прогресс боссов, завершение с наградой
