@@ -1417,6 +1417,11 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "siege": {
+    "started": "Alarm! Enemies are at the gates of Tabriz — protect the townsfolk!",
+    "progress": "Raiders defeated: {kills} of {total}",
+    "completed": "The siege is broken! Reward: 300 gold, 300 exp. The main story is open."
+  },
   "welcome": {
     "title": "7 days of the Empire's hero",
     "progress": "{done} of {total}",

@@ -15,6 +15,7 @@ import { PARRY_STUN_MS } from './CombatStance';
 import { StealthStates } from './StealthStates';
 import { DungeonService } from './DungeonService';
 import { WorldEventSystem } from './WorldEventSystem';
+import { осада } from './SiegeOnboarding';
 import { SiegeSystem } from './SiegeSystem';
 import { TerritoryBonuses } from './TerritoryBonuses';
 import { MailService } from '../services/MailService';
@@ -148,6 +149,8 @@ private soldiers = soldiers;
       },
     );
     WorldEventSystem.getInstance().start();
+    // «Осада Тебриза» (§416): первые враги новичка живут на том же ИИ.
+    осада.attachAI(this.spawnSystem.getAI());
     // Прочитать расписание мировых боссов: напечатать настоящую историю
     // убийств. Не ждём — чтение из базы не должно задерживать старт
     void WorldEventSystem.getInstance().loadSchedule()

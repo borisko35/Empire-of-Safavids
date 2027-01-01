@@ -35,6 +35,7 @@ import {
   showGuestBanner, promptClaimAccount,
 } from './hud';
 import { initTutorial, onTutorialAction, tickTutorial } from './tutorial';
+import { initSiegeOnboarding, stopSiegeOnboarding } from './siege';
 import { initDeathScreen, hideDeathScreen, isDead } from './deathScreen';
 import { loadAccountLinks } from './accountLinks';
 import { startVoteReminder } from './voteReminder';
@@ -794,6 +795,8 @@ export async function enterWorld(character: Character): Promise<void> {
   // Туториал новичка. Раньше не вызывался НИ РАЗУ, хотя был написан целиком:
   // игрок попадал в город с двадцатью кнопками без единой подсказки.
   void initTutorial(me.id);
+  // «Осада Тебриза» (§416): сцена тревоги, бой и награда новичка
+  void initSiegeOnboarding(me.id);
   // Счётчик задач дня на кнопке в ряду: цифра живёт в памяти клиента,
   // поэтому её надо переспросить при каждом входе в мир
   void refreshDailyTasksBadge();
@@ -875,6 +878,7 @@ export async function enterWorld(character: Character): Promise<void> {
 
 export function leaveWorld(): void {
   cancelAnimationFrame(raf);
+  stopSiegeOnboarding();
   audio.ensureAuth();
   if (navTimer) { clearInterval(navTimer); navTimer = null; }
   world3d?.setNavTarget(null);

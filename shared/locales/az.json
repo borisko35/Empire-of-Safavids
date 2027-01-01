@@ -1417,6 +1417,11 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "siege": {
+    "started": "Təhlükə! Düşmənlər Təbriz qapılarındadır — sakinləri qoruyun!",
+    "progress": "Məğlub edilən düşmənlər: {total} nəfərdən {kills}",
+    "completed": "Mühasirə dəf edildi! Mükafat: 300 qızıl, 300 təcrübə. Əsas süjet xətti açıldı."
+  },
   "welcome": {
     "title": "İmperiya qəhrəmanının 7 günü",
     "progress": "{total} gündən {done}",

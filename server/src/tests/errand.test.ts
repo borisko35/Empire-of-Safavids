@@ -25,6 +25,8 @@ import { WELCOME_DAYS, WELCOME_DAYS_COUNT, WELCOME_INTERVAL_MS } from '../system
 import { ITEMS_DATABASE } from '../data/items';
 import { PETS_DATABASE } from '../services/PetService';
 import { MOUNTS } from '../systems/MountSystem';
+import { SIEGE_MONSTER_ID, SIEGE_TOTAL, SIEGE_QUEST_ID, SIEGE_REWARD_GOLD, SIEGE_REWARD_EXP } from '../systems/SiegeOnboarding';
+import { MONSTERS_DATABASE } from '../data/monsters';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -159,6 +161,39 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Осада Тебриза (§416)', () => {
+  it('враг осады и награда заданы верно', () => {
+    expect(SIEGE_TOTAL).toBe(5);
+    expect(MONSTERS_DATABASE[SIEGE_MONSTER_ID]).toBeDefined();
+    expect(MONSTERS_DATABASE[SIEGE_MONSTER_ID].level).toBeLessThanOrEqual(3);
+    expect(SIEGE_QUEST_ID).toBe('main_001_awakening');
+    expect(SIEGE_REWARD_GOLD).toBeGreaterThan(0);
+    expect(SIEGE_REWARD_EXP).toBeGreaterThan(0);
+  });
+
+  it('первый вход ведёт к воротам Тебриза, а победа открывает сюжет', () => {
+    const src = читать('server/src/systems/SiegeOnboarding.ts');
+    const socket = читать('server/src/socket/GameSocketHandler.ts');
+    const loop = читать('server/src/systems/GameLoop.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const client = читать('client/src/app/siege.ts');
+    const world = читать('client/src/app/world.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    must(/region = 'tabriz'/.test(src), 'новичка не переносит в Тебриз');
+    must(/spawnMonster\(monster, pos, shardId\)/.test(src), 'враги осады не появляются');
+    must(/addGoldReward\(characterId, SIEGE_REWARD_GOLD\)/.test(src), 'золото мимо addGoldReward');
+    must(/quests\.accept\(characterId, SIEGE_QUEST_ID\)/.test(src), 'сюжетная линия не открывается');
+    must(/осада\.attachAI\(/.test(loop), 'осада не подключена к ИИ');
+    must(/осада\.ensureStarted\(character/.test(socket), 'вход не запускает осаду');
+    must(/осада\.isSiegeInstance\(monsterCtx\.instanceId\)/.test(socket), 'убийство врага осады не засчитывается');
+    must(/gameRouter\.get\('\/siege'/.test(routes), 'нет маршрута состояния осады');
+    must(/initSiegeOnboarding\(me\.id\)/.test(world), 'клиент не запускает осаду');
+    must(/stopSiegeOnboarding\(\)/.test(world), 'опрос осады не останавливается при выходе');
+    must(/api\.siege\(characterId\)/.test(client), 'клиент не опрашивает осаду');
+    must(/siege: \(characterId: string\)/.test(apiSrc), 'нет метода API осады');
   });
 });
 

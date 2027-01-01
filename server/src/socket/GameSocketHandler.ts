@@ -51,6 +51,7 @@ import { DungeonService } from '../systems/DungeonService';
 import { WorldEventSystem } from '../systems/WorldEventSystem';
 import { recordBossHit, emptyBossMemory } from '../systems/BossAdaptation';
 import { турниры } from '../systems/TournamentService';
+import { осада } from '../systems/SiegeOnboarding';
 import { SiegeSystem } from '../systems/SiegeSystem';
 import { TerritoryBonuses } from '../systems/TerritoryBonuses';
 import { PartySystem } from '../systems/PartySystem';
@@ -990,6 +991,14 @@ private territory = TerritoryBonuses.getInstance();
           logger.info(`Player revived on login: ${character.id} (${character.region})`);
         }
       }
+
+      // «Осада Тебриза» (§416): первый вход новичка — к воротам Тебриза,
+      // где его уже ждёт отряд врагов и командир с просьбой о помощи.
+      // Меняем регион и позицию ДО присоединения к комнатам и AUTH_SUCCESS.
+      const shardIdОсады = character.serverId && GAME_SERVERS.some(s => s.id === character.serverId)
+        ? character.serverId
+        : 'isfahan';
+      await осада.ensureStarted(character, shardIdОсады).catch((e) => logger.warn('[Siege] ensureStarted failed:', e));
 
       socket.userId = userId;
       socket.characterId = character.id;
@@ -2898,6 +2907,11 @@ private territory = TerritoryBonuses.getInstance();
       // Динамическое событие (§411): вклад участника и общая награда
       await this.worldEvents.onDynamicMonsterDefeated(monsterCtx.instanceId, attacker.id).catch((e: unknown) => {
         logger.error('Dynamic world event failed:', e);
+      });
+    } else if (осада.isSiegeInstance(monsterCtx.instanceId)) {
+      // «Осада Тебриза» (§416): счёт врагов и награда после пятого
+      await осада.onMonsterDefeated(monsterCtx.instanceId, attacker.id).catch((e: unknown) => {
+        logger.error('Siege onboarding failed:', e);
       });
     }
 

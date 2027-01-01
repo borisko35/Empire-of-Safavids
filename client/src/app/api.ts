@@ -614,6 +614,10 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  siege: (characterId: string) =>
+    req<{ active: boolean; completed: boolean; kills: number; total: number }>(
+      `/api/game/siege?characterId=${encodeURIComponent(characterId)}`),
+
   welcome: (characterId: string) =>
     req<{
       daysClaimed: number;
