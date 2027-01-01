@@ -13,6 +13,7 @@ import { ReputationService } from '../services/ReputationService';
 import { наблюдения } from '../systems/PlayerObservations';
 import { поручения } from '../systems/PersonalErrands';
 import { карьера } from '../systems/PoliticalCareer';
+import { турниры } from '../systems/TournamentService';
 import { QUESTS_DATABASE, getAvailableQuests } from '../data/quests';
 import { DUNGEONS_DATABASE, getDungeonsByLevel } from '../data/dungeons';
 import { getWorldBosses } from '../data/monsters';
@@ -1630,6 +1631,28 @@ gameRouter.post('/politics/salary', secureMiddleware, requireCharacterOwnership(
     const result = await карьера.claimSalary(String(req.body?.characterId ?? ''));
     if (!result.ok) return res.status(400).json({ error: result.code });
     return res.json({ success: true, gold: result.gold, exp: result.exp });
+  })
+);
+
+// GET /api/game/tournament — конные турниры, рекорды и праздник (§414)
+gameRouter.get('/tournament', secureMiddleware,
+  asyncHandler(async (req: Request, res: Response) => {
+    const characterId = String(req.query.characterId ?? '');
+    if (!characterId) return res.status(400).json({ error: 'characterId is required' });
+    const свой = await characterService.getCharacterById(characterId).catch(() => null);
+    if (!свой || свой.userId !== req.userId) {
+      return res.status(403).json({ error: 'Character does not belong to you' });
+    }
+    return res.json(await турниры.status(characterId));
+  })
+);
+
+// POST /api/game/tournament/start — старт скачек верхом (§414)
+gameRouter.post('/tournament/start', secureMiddleware, requireCharacterOwnership(),
+  asyncHandler(async (req: Request, res: Response) => {
+    const result = await турниры.start(String(req.body?.characterId ?? ''), String(req.body?.raceId ?? ''));
+    if (!result.ok) return res.status(400).json({ error: result.code });
+    return res.json({ success: true, endsAt: result.endsAt, next: result.next });
   })
 );
 

@@ -1417,6 +1417,24 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "tournament": {
+    "title": "Horse tournaments and festivals",
+    "festival": "Festival",
+    "no_festival": "No festival now",
+    "start": "Start race",
+    "started": "Race started — ride to the gates",
+    "start_failed": "Cannot start: need a mount and your home region",
+    "active": "Race in progress",
+    "checkpoint": "Gate {n} of {m}",
+    "next_point": "Next gate: {x}, {z}",
+    "best": "Best time: {ms} s",
+    "no_best": "No record yet",
+    "finished": "Finished in {s} s",
+    "new_best": "New record!",
+    "reward_ready": "Finish reward",
+    "no_reward": "This route reward is already collected",
+    "reward": "Reward: {gold} gold · {exp} exp"
+  },
   "craft": {
     "blacksmithing": "Blacksmithing",
     "tailoring": "Tailoring",

@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { ERRAND_TEMPLATES } from '../systems/PersonalErrands';
 import { npcReputationReaction } from '../services/ReputationService';
 import { NPC_DIALOGUES } from '../data/npcDialogues';
+import { RACES, raceCheckpoints, RACE_RADIUS } from '../systems/TournamentService';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -154,6 +155,40 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Конные турниры и фестивали (§414)', () => {
+  it('трассы ведут по контрольным точкам своего региона', () => {
+    expect(RACES.length).toBeGreaterThanOrEqual(3);
+    for (const race of RACES) {
+      const points = raceCheckpoints(race);
+      expect(points.length).toBe(race.offsets.length);
+      expect(points.length).toBeGreaterThanOrEqual(2);
+      expect(RACE_RADIUS).toBeGreaterThan(0);
+      expect(race.timeLimitMs).toBeGreaterThan(0);
+      expect(race.rewardGold).toBeGreaterThan(0);
+      expect(race.rewardExp).toBeGreaterThan(0);
+      for (const p of points) expect(Number.isFinite(p.x) && Number.isFinite(p.z)).toBe(true);
+    }
+  });
+
+  it('скачки проверяются сервером, а не клиентом', () => {
+    const турнир = читать('server/src/systems/TournamentService.ts');
+    const маршруты = читать('server/src/routes/game.ts');
+    const сокет = читать('server/src/socket/GameSocketHandler.ts');
+    const клиент = читать('client/src/app/panels.ts');
+    const api = читать('client/src/app/api.ts');
+    must(/await this\.mounts\.getActiveMount\(characterId\)/.test(турнир),
+      'скачки стартуют без скакуна');
+    must(/Math\.hypot\(position\.x - target\.x, position\.z - target\.z\) > RACE_RADIUS/.test(турнир),
+      'ворота не на расстоянии: скачку можно зачесть издалека');
+    must(/addGoldReward\(characterId, def\.rewardGold\)/.test(турнир), 'награда мимо addGoldReward');
+    must(/gameRouter\.get\('\/tournament'/.test(маршруты), 'нет маршрута турниров');
+    must(/gameRouter\.post\('\/tournament\/start'/.test(маршруты), 'нет старта скачек');
+    must(/турниры\.onMove\(characterId/.test(сокет), 'движение не двигает скачку');
+    must(/api\.tournamentStart\(characterId, race\.id\)/.test(клиент), 'кнопка старта не подключена');
+    must(/tournament: \(characterId: string\)/.test(api), 'клиент не зовёт турниры');
   });
 });
 

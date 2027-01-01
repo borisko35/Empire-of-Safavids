@@ -50,6 +50,7 @@ import { STANCES, isCombatStance, PARRY_STUN_MS, type CombatStance } from '../sy
 import { DungeonService } from '../systems/DungeonService';
 import { WorldEventSystem } from '../systems/WorldEventSystem';
 import { recordBossHit, emptyBossMemory } from '../systems/BossAdaptation';
+import { турниры } from '../systems/TournamentService';
 import { SiegeSystem } from '../systems/SiegeSystem';
 import { TerritoryBonuses } from '../systems/TerritoryBonuses';
 import { PartySystem } from '../systems/PartySystem';
@@ -1235,6 +1236,9 @@ private territory = TerritoryBonuses.getInstance();
     // нагрузка; Redis-версия используется только для цели, у которой
     // своего кеша в памяти нет.
     this.defenseStates.setPosition(characterId, data.position);
+
+    // Конные скачки (§414): сервер сам сверяет позицию с воротами трассы.
+    void турниры.onMove(characterId, { x: data.position.x, z: data.position.z }).catch(() => null);
 
     // Шаг 1 стелса: обнаружение. Считается здесь, потому что здесь сервер
     // впервые узнаёт, где находится игрок, - раньше позиция нигде не была.

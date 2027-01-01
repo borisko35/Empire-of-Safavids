@@ -1417,6 +1417,24 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "tournament": {
+    "title": "At yarışları və festivallar",
+    "festival": "Festival",
+    "no_festival": "Hazırda festival yoxdur",
+    "start": "Yarışı başlat",
+    "started": "Yarış başladı — qapılara çap",
+    "start_failed": "Başlamaq alınmadı: minik və öz regionun lazımdır",
+    "active": "Yarış gedir",
+    "checkpoint": "Qapı {n} / {m}",
+    "next_point": "Növbəti qapı: {x}, {z}",
+    "best": "Ən yaxşı vaxt: {ms} s",
+    "no_best": "Hələ rekord yoxdur",
+    "finished": "Finiş {s} s",
+    "new_best": "Yeni rekord!",
+    "reward_ready": "Finiş mükafatı",
+    "no_reward": "Bu marşrutun mükafatı artıq alınıb",
+    "reward": "Mükafat: {gold} qızıl · {exp} təcrübə"
+  },
   "craft": {
     "blacksmithing": "Dəmirçılıq",
     "tailoring": "Təzəcəlik",

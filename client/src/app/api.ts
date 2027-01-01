@@ -614,6 +614,19 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  tournament: (characterId: string) =>
+    req<{
+      races: { id: string; name: string; nameRu: string; region: string; timeLimitMs: number; rewardGold: number; rewardExp: number; bestMs: number | null; checkpoints: { x: number; z: number }[] }[];
+      active: { raceId: string; next: { x: number; z: number }; checkpoint: number; total: number; endsAt: number } | null;
+      result: { raceId: string; ms: number; newBest: boolean; rewarded: boolean } | null;
+      festival: { name: string; nameRu: string; active: string[] } | null;
+    }>(`/api/game/tournament?characterId=${encodeURIComponent(characterId)}`),
+
+  tournamentStart: (characterId: string, raceId: string) =>
+    req<{ success: boolean; endsAt: number; next: { x: number; z: number } }>('/api/game/tournament/start', {
+      method: 'POST', body: JSON.stringify({ characterId, raceId }),
+    }),
+
   observations: (characterId: string) =>
     req<{ top: string | null; counts: Record<string, number> }>(`/api/game/observations?characterId=${encodeURIComponent(characterId)}`),
 

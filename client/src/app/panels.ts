@@ -2743,6 +2743,8 @@ async function loadTasks(): Promise<void> {
         box.append(заметка);
       }
     } catch { /* наблюдение не обязано доезжать */ }
+    // Конные турниры и праздники (§414)
+    try { await renderTournaments(box, charId); } catch { /* турниры не обязаны доезжать */ }
     if (!data.tasks.length) {
       const empty = document.createElement('div');
       empty.className = 'lb-empty';
@@ -2766,6 +2768,79 @@ async function loadTasks(): Promise<void> {
       box.append(row);
     }
   } catch { box.innerHTML = `<div class="lb-empty">${t('tasks.unavailable')}</div>`; }
+}
+
+// ── Конные турниры и фестивали ─────────────────────────────
+
+function formatRaceTime(ms: number): string {
+  return `${(ms / 1000).toFixed(1)}`;
+}
+
+async function renderTournaments(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.tournament(characterId);
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('tournament.title');
+  box.append(head);
+
+  const fest = document.createElement('div');
+  fest.className = 'lb-empty';
+  if (data.festival) {
+    fest.textContent = `${t('tournament.festival')}: ${data.festival.nameRu}` +
+      (data.festival.active.length ? ` (${data.festival.active.join(', ')})` : '');
+  } else {
+    fest.textContent = t('tournament.no_festival');
+  }
+  box.append(fest);
+
+  if (data.active) {
+    const race = data.races.find(r => r.id === data.active!.raceId);
+    const row = document.createElement('div');
+    row.className = 'friend-entry';
+    const left = Math.max(0, Math.round((data.active.endsAt - Date.now()) / 1000));
+    row.innerHTML = `<span class="friend-name">${t('tournament.active')}: ${race ? (document.documentElement.lang === 'en' ? race.name : race.nameRu) : data.active.raceId}</span>` +
+      `<span class="friend-info">${t('tournament.checkpoint').replace('{n}', String(data.active.checkpoint + 1)).replace('{m}', String(data.active.total))} · ${left}s</span>` +
+      `<span class="lb-value">${t('tournament.next_point').replace('{x}', String(Math.round(data.active.next.x))).replace('{z}', String(Math.round(data.active.next.z)))}</span>`;
+    box.append(row);
+    const timer = window.setTimeout(() => { if (box.isConnected) void loadTasks(); }, 1500);
+    window.addEventListener('beforeunload', () => window.clearTimeout(timer), { once: true });
+  }
+
+  if (data.result) {
+    const res = document.createElement('div');
+    res.className = 'lb-empty';
+    res.textContent = `${t('tournament.finished').replace('{s}', formatRaceTime(data.result.ms))}` +
+      (data.result.newBest ? ` · ${t('tournament.new_best')}` : '') +
+      (data.result.rewarded ? ` · ${t('tournament.reward_ready')}` : ` · ${t('tournament.no_reward')}`);
+    box.append(res);
+  }
+
+  for (const race of data.races) {
+    const row = document.createElement('div');
+    row.className = 'friend-entry';
+    const name = document.documentElement.lang === 'en' ? race.name : race.nameRu;
+    const best = race.bestMs === null ? t('tournament.no_best') : t('tournament.best').replace('{ms}', formatRaceTime(race.bestMs));
+    row.innerHTML = `<span class="friend-name">${name}</span>` +
+      `<span class="friend-info">${best} · ${t('tournament.reward').replace('{gold}', String(race.rewardGold)).replace('{exp}', String(race.rewardExp))}</span>`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'region-travel';
+    btn.textContent = t('tournament.start');
+    btn.disabled = Boolean(data.active);
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await api.tournamentStart(characterId, race.id);
+        toast(t('tournament.started'), 'success');
+        await loadTasks();
+      } catch {
+        toast(t('tournament.start_failed'), 'error');
+        btn.disabled = false;
+      }
+    };
+    row.append(btn);
+    box.append(row);
+  }
 }
 
 // ── Питомцы ────────────────────────────────────────────────
