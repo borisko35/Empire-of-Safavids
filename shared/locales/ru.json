@@ -1472,6 +1472,28 @@
     "salary_info": "Жалованье: {gold} золота · {exp} опыта",
     "need": "Нужно: {level} ур., {faction} {rep}"
   },
+  "calendar": {
+    "title": "Календарь мира",
+    "date": "{year} год · месяц {month}, день {day} · {hour}:00",
+    "season": "Сезон",
+    "weather": "Погода",
+    "festival": "Праздник",
+    "no_festival": "Сейчас без праздника",
+    "bonus": "Бонус: +{exp}% к опыту, +{gold}% к золоту",
+    "bonus_none": "Бонусов праздника нет",
+    "season_spring": "весна",
+    "season_summer": "лето",
+    "season_autumn": "осень",
+    "season_winter": "зима",
+    "weather_clear": "Ясно",
+    "weather_cloudy": "Облачно",
+    "weather_rain": "Дождь",
+    "weather_storm": "Гроза",
+    "weather_sandstorm": "Буря",
+    "weather_fog": "Туман",
+    "weather_snow": "Снег",
+    "weather_wind": "Ветер"
+  },
   "bestiary": {
     "level": "Ур. {n}",
     "title": "Бестиарий",

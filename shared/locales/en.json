@@ -1472,6 +1472,28 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "calendar": {
+    "title": "World Calendar",
+    "date": "Year {year} · month {month}, day {day} · {hour}:00",
+    "season": "Season",
+    "weather": "Weather",
+    "festival": "Festival",
+    "no_festival": "No festival now",
+    "bonus": "Bonus: +{exp}% exp, +{gold}% gold",
+    "bonus_none": "No festival bonuses",
+    "season_spring": "spring",
+    "season_summer": "summer",
+    "season_autumn": "autumn",
+    "season_winter": "winter",
+    "weather_clear": "Clear",
+    "weather_cloudy": "Cloudy",
+    "weather_rain": "Rain",
+    "weather_storm": "Storm",
+    "weather_sandstorm": "Sandstorm",
+    "weather_fog": "Fog",
+    "weather_snow": "Snow",
+    "weather_wind": "Wind"
+  },
   "bestiary": {
     "level": "Lv. {n}",
     "title": "Bestiary",

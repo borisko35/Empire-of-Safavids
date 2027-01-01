@@ -630,6 +630,13 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  worldCalendar: (characterId: string) =>
+    req<{
+      time: { gameHour: number; gameDay: number; gameMonth: number; gameYear: number; season: string; weather: string };
+      weatherExpMultiplier: number;
+      festival: { name: string; nameRu: string; season: string; expMultiplier: number; goldMultiplier: number; forced: boolean } | null;
+    }>(`/api/game/world-calendar?characterId=${encodeURIComponent(characterId)}`),
+
   bestiary: (characterId: string) =>
     req<{ discovered: number; total: number; entries: { id: string; nameRu: string; name: string; level: number; type: string; region: string; description: string; kills: number; discovered: boolean }[] }>(
       `/api/game/bestiary?characterId=${encodeURIComponent(characterId)}`),

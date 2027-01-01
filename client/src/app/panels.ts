@@ -2744,6 +2744,8 @@ async function loadTasks(): Promise<void> {
         box.append(заметка);
       }
     } catch { /* наблюдение не обязано доезжать */ }
+    // Календарь мира: сезон, погода, праздник (§426)
+    try { await renderWorldCalendar(box, charId); } catch { /* календарь не обязан доезжать */ }
     // Бестиарий — журнал охотника (§425)
     try { await renderBestiary(box, charId); } catch { /* журнал не обязан доезжать */ }
     // Ежедневный вход и серия дней (§424)
@@ -2787,6 +2789,46 @@ async function loadTasks(): Promise<void> {
       box.append(row);
     }
   } catch { box.innerHTML = `<div class="lb-empty">${t('tasks.unavailable')}</div>`; }
+}
+
+// ── Календарь мира: сезон, погода, праздник (§426) ─────────
+
+async function renderWorldCalendar(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.worldCalendar(characterId);
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('calendar.title');
+  box.append(head);
+
+  const dateRow = document.createElement('div');
+  dateRow.className = 'lb-empty';
+  dateRow.textContent = t('calendar.date')
+    .replace('{year}', String(data.time.gameYear))
+    .replace('{month}', String(data.time.gameMonth))
+    .replace('{day}', String(data.time.gameDay))
+    .replace('{hour}', String(data.time.gameHour).padStart(2, '0'));
+  box.append(dateRow);
+
+  const envRow = document.createElement('div');
+  envRow.className = 'friend-entry';
+  envRow.innerHTML = `<span class="friend-name">${t('calendar.season')}: ${t(`calendar.season_${data.time.season}`)}</span>` +
+    `<span class="friend-info">${t('calendar.weather')}: ${t(`calendar.weather_${data.time.weather}`)}</span>`;
+  box.append(envRow);
+
+  const festRow = document.createElement('div');
+  festRow.className = 'friend-entry';
+  if (data.festival) {
+    const expPct = Math.round((data.festival.expMultiplier - 1) * 100);
+    const goldPct = Math.round((data.festival.goldMultiplier - 1) * 100);
+    const bonus = expPct > 0 || goldPct > 0
+      ? t('calendar.bonus').replace('{exp}', String(expPct)).replace('{gold}', String(goldPct))
+      : t('calendar.bonus_none');
+    festRow.innerHTML = `<span class="friend-name">${t('calendar.festival')}: ${data.festival.nameRu}</span>` +
+      `<span class="friend-info">${bonus}</span>`;
+  } else {
+    festRow.innerHTML = `<span class="friend-info">${t('calendar.no_festival')}</span>`;
+  }
+  box.append(festRow);
 }
 
 // ── Бестиарий — журнал охотника (§425) ─────────────────────

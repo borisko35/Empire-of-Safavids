@@ -174,6 +174,20 @@ describe('Маршруты и клиент', () => {
   });
 });
 
+describe('Календарь мира (§426)', () => {
+  it('маршрут отдаёт дату, сезон, погоду и праздник', () => {
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    must(/gameRouter\.get\('\/world-calendar'/.test(routes), 'нет маршрута календаря');
+    must(/worldTimeAt\(now\)/.test(routes), 'календарь не берёт мировое время');
+    must(/seasonalEvent\.getActive\(now\)/.test(routes), 'календарь не берёт праздник');
+    must(/api\.worldCalendar\(characterId\)/.test(panel), 'раздел не читает календарь');
+    must(/renderWorldCalendar\(box, charId\)/.test(panel), 'раздел не вызван в панели задач');
+    must(/worldCalendar: \(characterId: string/.test(apiSrc), 'клиент не зовёт календарь');
+  });
+});
+
 describe('Бестиарий — журнал охотника (§425)', () => {
   it('первое убийство вида даёт опыт, вид есть в мире', () => {
     expect(BESTIARY_FIRST_KILL_EXP).toBeGreaterThan(0);

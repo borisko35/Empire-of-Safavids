@@ -1472,6 +1472,28 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "calendar": {
+    "title": "Dünya təqvimi",
+    "date": "{year}-ci il · {month}-ci ay, {day}-ci gün · {hour}:00",
+    "season": "Fəsil",
+    "weather": "Hava",
+    "festival": "Bayram",
+    "no_festival": "Hazırda bayram yoxdur",
+    "bonus": "Bonus: təcrübəyə +{exp}%, qızıla +{gold}%",
+    "bonus_none": "Bayram bonusu yoxdur",
+    "season_spring": "yaz",
+    "season_summer": "yay",
+    "season_autumn": "payız",
+    "season_winter": "qış",
+    "weather_clear": "Aydın",
+    "weather_cloudy": "Buludlu",
+    "weather_rain": "Yağış",
+    "weather_storm": "Tufan",
+    "weather_sandstorm": "Qum fırtınası",
+    "weather_fog": "Duman",
+    "weather_snow": "Qar",
+    "weather_wind": "Külək"
+  },
   "bestiary": {
     "level": "Səv. {n}",
     "title": "Bestiari",
