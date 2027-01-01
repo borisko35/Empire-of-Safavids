@@ -60,6 +60,7 @@ import { DestructibleData, damageDestructible, applyDestructibleVisuals, createB
 import { setTextureAnisotropy } from './textures';
 import { setSurfaceAnisotropy } from './surfaces';
 import { createNavigator, NavigatorHandle, NavTarget } from './navigator';
+import { первыйПопавший, найтиНосителя } from './hitDetection';
 import { собратьЗверя, забытьЗверя, type Зверь } from './animalModels';
 import { chopFor } from './waterWaves';
 import { audio } from '../audio';
@@ -2391,25 +2392,24 @@ private roll = 0;
 
   /** Луч из центра экрана по NPC; при попадании — открыть панель */
   private pickNpc(): boolean {
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    // Луч и отсев скрытых — из HitDetection (§402): пять мест собирали
+    // свой Raycaster и свой рецепт. Брать только видимые обязательно:
+    // луч three.js на visible не смотрит, и ночной патруль днём
+    // перехватывал бы клик, стоя перед видимым NPC.
+    //
     // Путники на дорогах кликабельны наравне с городскими NPC: те же
     // userData, тот же обработчик, та же панель задач. Без них «случайные
     // НПС с квестами» были бы просто фигурками, к которым не подойти.
-    const hits = ray.intersectObjects(
-      [...this.npcs.clickTargets, ...this.roadTraffic.clickTargets], true);
-    // Невидимые фигуры не кликабельны: луч three.js не смотрит на visible,
-    // и ночной патруль днём перехватывал бы клик, стоя перед видимым NPC.
-    const видимые = hits.filter((h) => {
-      for (let o: THREE.Object3D | null = h.object; o; o = o.parent) {
-        if (!o.visible) return false;
-      }
-      return true;
-    });
-    if (!видимые.length || видимые[0].distance > 22) return false;
-    const panel = видимые[0].object.userData.npcPanel as string | undefined;
-    const name = видимые[0].object.userData.npcName as string | undefined;
-    const npcId = видимые[0].object.userData.npcId as string | undefined;
+    const попадание = первыйПопавший(
+      [...this.npcs.clickTargets, ...this.roadTraffic.clickTargets],
+      this.camera,
+      22,
+      { толькоеВидимые: true },
+    );
+    if (!попадание) return false;
+    const panel = попадание.object.userData.npcPanel as string | undefined;
+    const name = попадание.object.userData.npcName as string | undefined;
+    const npcId = попадание.object.userData.npcId as string | undefined;
     if (!panel) return false;
     this.callbacks?.onNpc?.(panel, name ?? '', npcId ?? '');
     return true;
@@ -2418,11 +2418,11 @@ private roll = 0;
   /** Клик по интерактивному объекту: ящик, кувшин, навес. */
   private pickInteractive(): boolean {
     if (!this.me || !this.interactiveTargets.length) return false;
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(0, 0), this.camera);
-    const hits = ray.intersectObjects(this.interactiveTargets, true);
-    if (!hits.length || hits[0].distance > 22) return false;
-    const obj = hits[0].object;
+    // Луч — общий (§402); чтение userData у самого попавшего объекта
+    // сохранено как было: у интерактивных целей данные на листе.
+    const попадание = первыйПопавший(this.interactiveTargets, this.camera, 22);
+    if (!попадание) return false;
+    const obj = попадание.object;
     const ud = obj.userData as { interactiveKind?: string; interactiveState?: string };
     if (!ud.interactiveKind) return false;
     const objPos = obj.getWorldPosition(new THREE.Vector3());
@@ -2441,18 +2441,18 @@ private roll = 0;
   /** Клик по разрушаемому декору: ящик, бочка, ваза, мебель, окно. */
   private pickDestructible(): boolean {
     if (!this.me || !this.destructibleTargets.length) return false;
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(0, 0), this.camera);
-    const hits = ray.intersectObjects(this.destructibleTargets, true);
-    if (!hits.length || hits[0].distance > 22) return false;
-    // userData лежит на ГРУППЕ разрушаемого объекта, а hits[0].object это
-    // mesh-потомок (крышка бочки, планка ящика). Поднимаемся от потомка к
+    const попадание = первыйПопавший(this.destructibleTargets, this.camera, 22);
+    if (!попадание) return false;
+    // userData лежит на ГРУППЕ разрушаемого объекта, а попадание — в
+    // mesh-потомке (крышка бочки, планка ящика). Поднимаемся от потомка к
     // предку, который несёт деструкторное userData: раньше проверка стояла
     // у hit-объекта напрямую, и все клики по разрушаемому молча глотались.
-    let target: THREE.Object3D | null = hits[0].object;
-    while (target && !(target.userData as DestructibleData)?.kind) {
-      target = target.parent;
-    }
+    // Обход теперь в HitDetection.найтиНосителя — то же правило, что в
+    // подсказке окружения, а не вторая его копия.
+    const target = найтиНосителя(
+      попадание.object,
+      (данные) => Boolean((данные as unknown as DestructibleData).kind),
+    );
     if (!target) return false;
     const obj = target;
     const ud = obj.userData as DestructibleData;
@@ -2654,11 +2654,10 @@ private roll = 0;
    *  и античит кикнет за спидхак). */
   private pickDoor(): boolean {
     if (!this.me || !this.doorTargets.length) return false;
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(0, 0), this.camera);
-    const hits = ray.intersectObjects(this.doorTargets, false);
-    if (!hits.length || hits[0].distance > 22) return false;
-    const ud = hits[0].object.userData as { doorBuilding?: string; doorAction?: string; doorName?: string; entranceId?: string; documentSpot?: string; documentName?: string };
+    // Двери — цели-листья: рекурсия по детям только замедляла (§402).
+    const попадание = первыйПопавший(this.doorTargets, this.camera, 22, { рекурсивно: false });
+    if (!попадание) return false;
+    const ud = попадание.object.userData as { doorBuilding?: string; doorAction?: string; doorName?: string; entranceId?: string; documentSpot?: string; documentName?: string };
     // Стол с документами проверяется ДО двери: у него нет doorBuilding, и без
     // этой ветки клик по столу просто ничего не делал бы.
     if (ud.documentSpot) {
@@ -3124,15 +3123,13 @@ private roll = 0;
     if (!el) return;
     let kind: string | null = null;
     if (this.me && this.interactiveTargets.length) {
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(0, 0), this.camera);
-      const hits = ray.intersectObjects(this.interactiveTargets, true);
-      const hit = hits[0];
-      if (hit && hit.distance <= 26) {
-        let target: THREE.Object3D | null = hit.object;
-        while (target && !(target.userData as { interactiveKind?: string })?.interactiveKind) {
-          target = target.parent;
-        }
+      // Луч общий и считается без аллокации (§402): подсказка — единственный
+      // вызов, который идёт каждый кадр, и здесь раньше рождался новый
+      // Raycaster на кадр.
+      const попадание = первыйПопавший(this.interactiveTargets, this.camera, 26);
+      if (попадание) {
+        // Данные на группе, попадание в потомке — общий подъём по предкам.
+        const target = найтиНосителя(попадание.object, (данные) => Boolean(данные.interactiveKind));
         const ud = target?.userData as { interactiveKind?: string; interactiveState?: string } | undefined;
         if (ud?.interactiveKind && (ud.interactiveState ?? 'intact') === 'intact') {
           kind = ud.interactiveKind;

@@ -144,8 +144,16 @@ describe('Проводка: обе стороны берут список из �
   it('клик сквозь невидимую фигуру закрыт', () => {
     // Луч three.js не смотрит на visible: без фильтра невидимый ночной
     // страж днём перехватывал бы клик перед видимым NPC.
+    //
+    // С §402 отсев живёт в HitDetection, а pickNpc подключает его флагом
+    // `толькоеВидимые` — проверяются оба конца: место ставит флаг, слой
+    // фильтрует по цепочке предков.
     const мир = читать('client/src/app/game3d/world3d.ts');
-    must(/for \(let o: THREE\.Object3D \| null = h\.object; o; o = o\.parent\)/.test(мир),
+    const тело = мир.slice(мир.indexOf('private pickNpc'), мир.indexOf('private pickInteractive'));
+    must(/толькоеВидимые:\s*true/.test(тело),
       'pickNpc не фильтрует невидимые фигуры: ночной страж перехватывает клики днём');
+    const слой = читать('client/src/app/game3d/hitDetection.ts');
+    must(/export function видимый\(/.test(слой) && /!o\.visible/.test(слой),
+      'в HitDetection нет отсева невидимых по цепочке предков');
   });
 });

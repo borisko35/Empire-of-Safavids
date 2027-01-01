@@ -188,11 +188,14 @@ describe('Расстановка разрушаемого и мезонинов'
   });
 
   it('клик по разрушаемому ощупывается до предка с userData', () => {
-    // userData лежит на группе разрушаемого, hits[0].object - mesh-потомок:
+    // userData лежит на группе разрушаемого, попадание — в mesh-потомке:
     // без подъёма к предку ВСЕ клики по разрушаемому молча глотались.
-    must(/while \(target && !\(target\.userData as DestructibleData\)\?\.kind\) \{\s*\n\s*target = target\.parent;/.test(мир),
+    // С §402 подъём — общий `найтиНосителя` из HitDetection (то же правило
+    // в подсказке окружения), поэтому проверяется само тело pickDestructible.
+    const тело = мир.slice(мир.indexOf('private pickDestructible'), мир.indexOf('private pickDoor'));
+    must(/найтиНосителя\s*\(/.test(тело),
       'pickDestructible не поднимается к предку - клики по разрушаемому снова глотаются');
-    must(/if \(!target\) return false;/.test(мир),
+    must(/if \(!target\) return false;/.test(тело),
       'нет финиш-проверки подъёма к предку');
     // HP и удар согласованы: ящик 50 HP при уроне 25 - ровно два удара.
     const hp = /crate:\s*\{ health: (\d+)/.exec(разрушаемое);
