@@ -12,12 +12,15 @@ import { checkCondition, getEligibleLines, pickRandomLine, NpcContext } from '..
 import { QuestService, CompletedQuestInfo } from '../services/QuestService';
 import { StoryService } from '../services/StoryService';
 import { CharacterService } from '../services/CharacterService';
+import { поручения } from '../systems/PersonalErrands';
+import { ReputationService, npcReputationReaction } from '../services/ReputationService';
 
 export const npcRouter = Router();
 const memoryService = new NpcMemoryService();
 const questService = new QuestService();
 const storyService = new StoryService();
 const characterService = new CharacterService();
+const reputationService = new ReputationService();
 
 /**
  * Персонаж для NPC-роутов: characterId приходит от клиента
@@ -101,6 +104,25 @@ npcRouter.get('/:npcId/dialog', authMiddleware, async (req: Request, res: Respon
     inventory,
   } as unknown as NpcContext;
 
+  // Реакция на репутацию и личное поручение (§410): НПС помнит дела
+  // игрока перед фракцией и сам предлагает работу, если она на нём.
+  const реакция = await reputationService.getReputation(characterId)
+    .then(rows => npcReputationReaction(dialogue.role, rows))
+    .catch(() => null);
+  const поручение = await поручения.status(characterId).catch(() => null);
+  const личное = поручение?.template && поручение.template.npcRu === dialogue.nameRu
+    && (поручение.state === 'offer' || поручение.state === 'done')
+    ? {
+        state: поручение.state,
+        titleRu: поручение.template.titleRu,
+        descRu: поручение.template.descRu,
+        target: поручение.target,
+        rewardGold: поручение.rewardGold,
+        rewardExp: поручение.rewardExp,
+      }
+    : null;
+  const next = { reaction: реакция, errand: личное };
+
   const lineId = req.query.line as string ?? dialogue.helloLine;
 
   // Первое знакомство
@@ -115,6 +137,7 @@ npcRouter.get('/:npcId/dialog', authMiddleware, async (req: Request, res: Respon
       line: { id: 'first_meeting', textRu: randomPhrase, choices: [{ labelRu: 'Продолжить', nextId: dialogue.helloLine }] },
       memory: { chatCount, friendshipLevel: memory.friendshipLevel },
       questsCompleted,
+      ...next,
     });
   }
 
@@ -129,6 +152,7 @@ npcRouter.get('/:npcId/dialog', authMiddleware, async (req: Request, res: Respon
       line: { id: 'friendly', textRu: friendlyLine, choices: [{ labelRu: 'Продолжить', nextId: dialogue.helloLine }] },
       memory: { chatCount, friendshipLevel: memory.friendshipLevel },
       questsCompleted,
+      ...next,
     });
   }
 
@@ -170,8 +194,9 @@ npcRouter.get('/:npcId/dialog', authMiddleware, async (req: Request, res: Respon
     role: dialogue.role,
     region: dialogue.region,
     line,
-    memory: { chatCount, friendshipLevel: memory.friendshipLevel, tone: toneLine },
+    memory: { chatCount, friendshipLevel: memory.friendshipLevel, tone: реакция?.hostile ? 'hostile' : toneLine },
     questsCompleted,
+    ...next,
   });
 });
 

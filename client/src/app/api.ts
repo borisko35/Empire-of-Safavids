@@ -1179,7 +1179,12 @@ export const api = {
     if (lineId) q.set('line', lineId);
     if (characterId) q.set('characterId', characterId);
     const qs = q.toString();
-    return req<{ npcId: string; nameRu: string; role: string; region: string; line: NpcLine; questsCompleted?: CompletedQuest[]; cutscene?: StoryCutscene | null }>(
+    return req<{
+      npcId: string; nameRu: string; role: string; region: string; line: NpcLine;
+      questsCompleted?: CompletedQuest[]; cutscene?: StoryCutscene | null;
+      reaction?: { factionRu: string; rankRu: string; reputation: number; hostile: boolean; textRu: string } | null;
+      errand?: { state: 'offer' | 'done'; titleRu: string; descRu: string; target: number; rewardGold: number; rewardExp: number } | null;
+    }>(
       `/api/npc/${encodeURIComponent(npcId)}/dialog${qs ? `?${qs}` : ''}`,
     );
   },

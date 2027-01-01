@@ -18,6 +18,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ERRAND_TEMPLATES } from '../systems/PersonalErrands';
+import { npcReputationReaction } from '../services/ReputationService';
+import { NPC_DIALOGUES } from '../data/npcDialogues';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -117,6 +119,30 @@ describe('Маршруты и клиент', () => {
     must(/JSON\.stringify\(\{ characterId \}\)/.test(api), 'accept/claim не шлют персонажа');
   });
 
+  it('каждый шаблон называет существующего НПС', () => {
+    // §410: «Наставник Тени» не существовал в мире — поручение за pvpWin
+    // не мог предложить ни один НПС.
+    for (const t of ERRAND_TEMPLATES) {
+      must(NPC_DIALOGUES.some((d) => d.nameRu === t.npcRu),
+        `НПС «${t.npcRu}» из шаблона ${t.id} нет в мире: поручение некому предложить`);
+    }
+  });
+
+  it('диалог показывает реакцию на репутацию и личное поручение (§410)', () => {
+    const маршрутНпс = читать('server/src/routes/npc.ts');
+    const диалог = читать('client/src/app/dialogue.ts');
+    must(/npcReputationReaction\(dialogue\.role, rows\)/.test(маршрутНпс),
+      'НПС не спрашивает репутацию перед разговором');
+    must(/reaction: реакция, errand: личное/.test(маршрутНпс),
+      'ответ диалога не отдаёт реакцию и поручение');
+    must(/поручение\.template\.npcRu === dialogue\.nameRu/.test(маршрутНпс),
+      'поручение предлагает не тот НПС, который за него отвечает');
+    must(/reaction\?\.textRu/.test(диалог),
+      'клиент не рисует реакцию на репутацию');
+    must(/renderErrand\(data\.errand\)/.test(диалог),
+      'клиент не рисует поручение в диалоге');
+  });
+
   it('предложение выводится из профиля, пока поручения нет (§379)', () => {
     // Состояние 'offer' обязано считаться ТЕМ ЖЕ выведением, что и accept:
     // разъехались бы - игрок принял бы не то, что ему показывали.
@@ -128,5 +154,28 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Реакция НПС на репутацию (§410)', () => {
+  it('роль смотрит на свою фракцию, порог 100', () => {
+    const rows = [
+      { faction: 'qizilbash', reputation: 300 },
+      { faction: 'sufi', reputation: -150 },
+      { faction: 'merchants', reputation: 0 },
+      { faction: 'assassins', reputation: 0 },
+    ];
+    const guard = npcReputationReaction('guard', rows);
+    must(guard?.faction === 'qizilbash' && !guard.hostile, 'страж не видит заслуг перед кызылбашами');
+    must(/Воин/.test(guard!.textRu), 'реакция не называет ранг игрока');
+    const sufi = npcReputationReaction('mystic', rows);
+    must(sufi?.faction === 'sufi' && sufi.hostile, 'мистик не враждебен при дурной репутации');
+    must(/руки при себе/.test(sufi!.textRu), 'враждебная реплика без предупреждения');
+  });
+
+  it('без заметной репутации реакции нет', () => {
+    must(npcReputationReaction('guard', [{ faction: 'qizilbash', reputation: 99 }]) === null,
+      'реакция раньше первого ранга: НПС говорит о том, чего не знает');
+    must(npcReputationReaction('merchant', []) === null, 'пустая репутация даёт реакцию');
   });
 });

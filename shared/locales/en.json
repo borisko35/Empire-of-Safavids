@@ -1224,6 +1224,7 @@
     "finish": "End conversation",
     "quest_accepted": "Quest accepted! Check the quest panel (J)",
     "goto_npc": "Head to the right NPC",
+    "errand_accepted": "Errand accepted — watch progress in the tasks panel",
     "error": "Dialogue error"
   },
   "tower": {
@@ -2046,7 +2047,8 @@
     "claim": "Collect reward",
     "claimed": "+{gold} gold · +{exp} exp",
     "claim_failed": "The reward slipped away — try again",
-    "in_progress": "In progress"
+    "in_progress": "In progress",
+    "reward_line": "Reward: {gold} gold · +{exp} exp"
   },
   "env": {
     "push": "Crate — push",

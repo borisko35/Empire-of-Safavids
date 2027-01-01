@@ -1224,6 +1224,7 @@
     "finish": "Söhbəti bitir",
     "quest_accepted": "Tapşırıq qəbul olundu! Quest panelinə bax (J)",
     "goto_npc": "Tələb olunan NPC-yə gedin",
+    "errand_accepted": "Tapşırıq qəbul olundu — irəliləyişi tapşırıqlar panelində izləyin",
     "error": "Dialoq xətası"
   },
   "tower": {
@@ -2046,7 +2047,8 @@
     "claim": "Mükafatı götür",
     "claimed": "+{gold} qızıl · +{exp} təcrübə",
     "claim_failed": "Mükafat qaçdı — yenidən cəhd et",
-    "in_progress": "Yolda"
+    "in_progress": "Yolda",
+    "reward_line": "Mükafat: {gold} qızıl · +{exp} təcrübə"
   },
   "env": {
     "push": "Sandıq — itələ",

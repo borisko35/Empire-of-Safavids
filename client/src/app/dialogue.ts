@@ -24,6 +24,23 @@ interface NpcMemory {
   tone?: 'neutral' | 'friendly' | 'hostile';
 }
 
+interface NpcReaction {
+  factionRu: string;
+  rankRu: string;
+  reputation: number;
+  hostile: boolean;
+  textRu: string;
+}
+
+interface NpcErrand {
+  state: 'offer' | 'done';
+  titleRu: string;
+  descRu: string;
+  target: number;
+  rewardGold: number;
+  rewardExp: number;
+}
+
 interface NpcInfo {
   npcId: string;
   nameRu: string;
@@ -32,6 +49,8 @@ interface NpcInfo {
   line: DialogLine;
   memory?: NpcMemory;
   questsCompleted?: { questId: string; titleRu: string; experience: number; gold: number }[];
+  reaction?: NpcReaction | null;
+  errand?: NpcErrand | null;
 }
 
 let currentNpc: NpcInfo | null = null;
@@ -91,6 +110,17 @@ function renderDialogue(data: NpcInfo): void {
 
   choicesEl.innerHTML = '';
 
+  // Реакция на репутацию (§410): НПС помнит дела игрока перед фракцией
+  if (data.reaction?.textRu) {
+    const rep = document.createElement('div');
+    rep.className = data.reaction.hostile ? 'dialog-reaction dialog-reaction-hostile' : 'dialog-reaction';
+    rep.textContent = data.reaction.textRu;
+    choicesEl.appendChild(rep);
+  }
+
+  // Личное поручение (§410): НПС сам предлагает работу по привычкам игрока
+  if (data.errand) renderErrand(data.errand);
+
   // Клиентская ветвление: прячем выборы, не проходящие when (сервер уже отфильтровал, но дублируем)
   const rawChoices = data.line.choices ?? [];
   const choices = rawChoices.filter(c => {
@@ -120,6 +150,57 @@ function renderDialogue(data: NpcInfo): void {
       btn.addEventListener('click', () => handleChoice(i));
       choicesEl.appendChild(btn);
     }
+  }
+}
+
+/** Карточка личного поручения в диалоге (§410) */
+function renderErrand(errand: NpcErrand): void {
+  const choicesEl = document.getElementById('dialog-choices')!;
+  const box = document.createElement('div');
+  box.className = 'dialog-errand';
+  const title = document.createElement('div');
+  title.className = 'dialog-errand-title';
+  title.textContent = `${t('errand.title')}: ${errand.titleRu}`;
+  const desc = document.createElement('div');
+  desc.className = 'dialog-errand-desc';
+  desc.textContent = errand.descRu;
+  const reward = document.createElement('div');
+  reward.className = 'dialog-errand-reward';
+  reward.textContent = t('errand.reward_line')
+    .replace('{gold}', String(errand.rewardGold))
+    .replace('{exp}', String(errand.rewardExp));
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'dialog-choice-btn dialog-quest-btn';
+  btn.textContent = errand.state === 'offer' ? t('errand.accept') : t('errand.claim');
+  btn.addEventListener('click', () => {
+    void (errand.state === 'offer' ? acceptErrand() : claimErrand());
+  });
+  box.append(title, desc, reward, btn);
+  choicesEl.appendChild(box);
+}
+
+async function acceptErrand(): Promise<void> {
+  const id = session.character?.id;
+  if (!id || !currentNpc) return;
+  try {
+    await api.errandAccept(id);
+    toast(t('dialogue.errand_accepted'), 'success');
+    await openNpcDialogue(currentNpc.npcId);
+  } catch {
+    toast(t('dialogue.error'), 'error');
+  }
+}
+
+async function claimErrand(): Promise<void> {
+  const id = session.character?.id;
+  if (!id || !currentNpc) return;
+  try {
+    const res = await api.errandClaim(id);
+    toast(t('errand.claimed').replace('{gold}', String(res.gold)).replace('{exp}', String(res.exp)), 'success');
+    await openNpcDialogue(currentNpc.npcId);
+  } catch {
+    toast(t('errand.claim_failed'), 'error');
   }
 }
 

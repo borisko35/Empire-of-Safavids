@@ -89,6 +89,65 @@ export const REP_HOSTILE_FLOOR = -300;
  *  на шамшире (6000) это +900 — заметно, но не грабёж. */
 export const HOSTILE_PRICE_MULT = 1.15;
 
+/** Фракция, к которой прислушивается НПС по его роли (§410). */
+export const NPC_ROLE_FACTIONS: Record<string, string> = {
+  guard: 'qizilbash',
+  commander: 'qizilbash',
+  scout: 'qizilbash',
+  mystic: 'sufi',
+  merchant: 'merchants',
+  craftsman: 'merchants',
+};
+
+export interface NpcReputationReaction {
+  faction: string;
+  factionRu: string;
+  rankRu: string;
+  reputation: number;
+  hostile: boolean;
+  textRu: string;
+}
+
+/**
+ * Реакция НПС на репутацию игрока (§410).
+ *
+ * Роль задаёт фракцию, к которой НПС прислушивается; остальные роли
+ * смотрят на самую заметную репутацию. Порог 100 — первый ранг, ниже
+ * него NPC ещё нечего сказать. Чистая функция: считается без базы.
+ */
+export function npcReputationReaction(
+  role: string,
+  rows: { faction: string; reputation: number }[],
+): NpcReputationReaction | null {
+  const mapped = NPC_ROLE_FACTIONS[role];
+  let row = mapped ? rows.find(r => r.faction === mapped) : undefined;
+  if (!row) {
+    row = rows.reduce<(typeof rows)[number] | undefined>(
+      (best, r) => (!best || Math.abs(r.reputation) > Math.abs(best.reputation)) ? r : best,
+      undefined,
+    );
+  }
+  if (!row || Math.abs(row.reputation) < 100) return null;
+  const faction = FACTIONS.find(f => f.id === row.faction);
+  if (!faction) return null;
+  let rank = faction.ranks[0];
+  for (const r of faction.ranks) {
+    if (row.reputation >= r.minRep) rank = r;
+  }
+  const hostile = row.reputation < 0;
+  const textRu = hostile
+    ? `О тебе идёт дурная слава: «${rank.nameRu}». ${faction.nameRu} этого не забывает. Держи руки при себе.`
+    : `Тебя знают как «${rank.nameRu}» — ${faction.nameRu} этого не забывает.`;
+  return {
+    faction: faction.id,
+    factionRu: faction.nameRu,
+    rankRu: rank.nameRu,
+    reputation: row.reputation,
+    hostile,
+    textRu,
+  };
+}
+
 export class ReputationService {
   private db = DatabaseService.getInstance();
 
