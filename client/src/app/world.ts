@@ -1959,6 +1959,17 @@ export function setBind(action: string, code: string): void {
 function wireInput(): void {
   window.onkeydown = (e) => {
     if (chatVisible()) return;
+    // Поле ввода в панели (поиск, имя, настройки): клавиши принадлежат полю,
+    // а не игре. Раньше «1» в поле запускала навык, а «M» открывала карту.
+    // Escape выпускает из поля и дальше идёт обычным путём — закрыть панель.
+    const цельВвода = e.target as HTMLElement | null;
+    const вПолеВвода = !!цельВвода && (цельВвода.tagName === 'INPUT'
+      || цельВвода.tagName === 'TEXTAREA' || цельВвода.tagName === 'SELECT'
+      || цельВвода.isContentEditable);
+    if (вПолеВвода) {
+      if (e.code === 'Escape') цельВвода.blur();
+      else return;
+    }
     // Кат-сцена перехватывает ввод: пока она идёт, игра не управляется,
     // иначе «дальше» нажималась бы вместе с движением персонажа
     if (isCutscenePlaying()) {

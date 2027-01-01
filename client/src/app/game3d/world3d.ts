@@ -34,13 +34,14 @@ buildCaravanseraiTorches, buildVillageSwords, buildBazaarChests,
   buildMarketCart, buildGallowsPalisade, buildPortRoadBarricade, buildCaravanseraiWindmill,
   buildMillPlough, buildVillageGrindstone,
   bridgeAt, waterSurfaceY, WORLD_HALF, CITY, CAMP, LAKE, COLLIDERS, FAUNA_COLLIDERS, CIV_COLLIDERS, MAT,
-  desertMask, forestMask,
+  desertMask, forestMask, RUIN_GATE, RUIN_CHAPEL, RUIN_COURT, RUIN_BRIDGE, DESERT_TOWER,
 } from './terrain';
 import { waterMaterials, followSeaToCamera, качающиеся, setGroundState, setSnowOnSurfaces, setPuddles, дымныеТрубы, лодкиУПира, чайкиНаПричале, hash2, огниФонарей } from './terrain';
 import { createSky, SkyHandle, SKY_RADIUS } from './sky';
 import { createPuffs, type Puffs } from './puffs';
 import { createDustDevils, type DustDevilsHandle } from './dustDevil';
 import { createMirage, type MirageHandle } from './mirage';
+import { createAirMotes, type AirMotesHandle } from './airMotes';
 import { createRoadDust, type RoadDustHandle } from './roadDust';
 import { createRoadWater, type RoadWaterHandle } from './roadWater';
 import { createCaravanTracks, type CaravanTracksHandle } from './caravanTracks';
@@ -336,6 +337,13 @@ const ДЫМКА_ЛЕСА = new THREE.Color(0x9db198);
 // Рабочие векторы кадра: в update они перезаписываются, а не создаются заново.
 const _направлениеСвета = new THREE.Vector3();
 const _позаЛестницы = new THREE.Vector3();
+// Рабочие объекты наклона ветра: без них каждый куст с инстансом создавал
+// в кадре Euler, два Vector3, Quaternion и Matrix4.
+const _наклонВетра = new THREE.Euler();
+const _позицияВетра = new THREE.Vector3();
+const _поворотВетра = new THREE.Quaternion();
+const _масштабВетра = new THREE.Vector3();
+const _матрицаВетра = new THREE.Matrix4();
 /**
  * Окно связки ударов, мс. Повторный клик внутри окна — вторая стадия
  * (обратный замах), клик позже — связка начинается заново с первой.
@@ -456,6 +464,8 @@ export class World3D {
   private рябьЛуж!: PuddleRipplesHandle;
   /** Марево над горизонтом в жару (§265). */
   private марево!: MirageHandle;
+  /** Пылинки в воздухе (§408): видны на солнце, гуще у древних мест. */
+  private пылинки!: AirMotesHandle;
   /** Пыль над дорогой в жару (§268). */
   private пыльДороги!: RoadDustHandle;
   /** Вода в колеях дороги и лужи в пригороде (§269). */
@@ -1620,6 +1630,8 @@ private roll = 0;
     this.рябьЛуж = createPuddleRipples(this.scene);
     // Марево над горизонтом в жару (§265).
     this.марево = createMirage(this.scene);
+    // Пылинки в воздухе (§408).
+    this.пылинки = createAirMotes(this.scene);
     // Пыль над дорогой в жару (§268).
     this.пыльДороги = createRoadDust(this.scene);
     // Вода в колеях дороги и лужи в пригороде (§269).
@@ -3714,6 +3726,21 @@ if (isMe && moving) {
       ? 0
       : Math.max(0, Math.min(1, (sunDir.y - 0.12) / 0.45)) * (1 - night) * (1 - this.sky.overcast);
     this.марево.update(dt, now, me.pos.x, me.pos.z, жар);
+    // Пылинки в воздухе (§408): видны на солнце, а у руин, рухнувшего моста
+    // и сторожевой башни их почти вдвое больше — «пыль веков» в лучах.
+    // В дождь, снег, туман и бурю их нет: воздух мокрый или слишком плотный.
+    const близкоКДревностям = Math.min(
+      Math.hypot(me.pos.x - RUIN_GATE.x, me.pos.z - RUIN_GATE.z),
+      Math.hypot(me.pos.x - RUIN_CHAPEL.x, me.pos.z - RUIN_CHAPEL.z),
+      Math.hypot(me.pos.x - RUIN_COURT.x, me.pos.z - RUIN_COURT.z),
+      Math.hypot(me.pos.x - RUIN_BRIDGE.x, me.pos.z - RUIN_BRIDGE.z),
+      Math.hypot(me.pos.x - DESERT_TOWER.x, me.pos.z - DESERT_TOWER.z),
+    );
+    const силаПыли = неЖарко
+      ? 0
+      : Math.max(0.25, Math.min(1, (sunDir.y - 0.02) / 0.35)) * (1 - night)
+        * (1 - this.sky.overcast * 0.7) * (близкоКДревностям < 30 ? 1.7 : 1);
+    this.пылинки.update(dt, now, me.pos.x, me.pos.y, me.pos.z, силаПыли);
     // Пыль над дорогой (§268): она стоит только над полотном, а не над всей
     // пустыней, и появляется в тот же жар, что и марево.
     this.пыльДороги.update(dt, now, me.pos.x, me.pos.z, жар);
@@ -4006,21 +4033,23 @@ if (isMe && moving) {
         + Math.sin(now / (быстро * 0.48) + к.фаза * 2.3) * 0.4;
       const сила = к.амплитуда * ветер * (0.45 + 0.55 * порыв);
       // Наклон по ветру: ось поворота поперёк ветра.
-      const наклон = new THREE.Euler(
-        к.база.x + Math.sin(НАПРАВЛЕНИЕ_ВЕТРА) * сила,
-        к.база.y,
-        к.база.z + Math.cos(НАПРАВЛЕНИЕ_ВЕТРА) * сила,
-      );
       if (к.матрицы) {
         // Инстансное поле (InstancedMesh): наклон пишем в матрицу конкретного
         // экземпляра — объект один на все, а трясётся надо каждое дерево.
+        // Рабочие объекты — общие на мир: раньше здесь в кадре рождались
+        // Euler, два Vector3, Quaternion и Matrix4 на каждый куст.
         const меш = к.obj as THREE.InstancedMesh;
         const м = к.матрицы[0];
-        const позиция = new THREE.Vector3().setFromMatrixPosition(м);
-        const поворот = new THREE.Quaternion().setFromEuler(наклон);
-        const масштаб = new THREE.Vector3().setFromMatrixScale(м);
-        const индекс = к.индекс ?? 0;
-        меш.setMatrixAt(индекс, new THREE.Matrix4().compose(позиция, поворот, масштаб));
+        _наклонВетра.set(
+          к.база.x + Math.sin(НАПРАВЛЕНИЕ_ВЕТРА) * сила,
+          к.база.y,
+          к.база.z + Math.cos(НАПРАВЛЕНИЕ_ВЕТРА) * сила,
+        );
+        _позицияВетра.setFromMatrixPosition(м);
+        _поворотВетра.setFromEuler(_наклонВетра);
+        _масштабВетра.setFromMatrixScale(м);
+        _матрицаВетра.compose(_позицияВетра, _поворотВетра, _масштабВетра);
+        меш.setMatrixAt(к.индекс ?? 0, _матрицаВетра);
         меш.instanceMatrix.needsUpdate = true;
       } else {
         к.obj.rotation.set(
@@ -4121,6 +4150,7 @@ if (isMe && moving) {
     this.отблески?.dispose();
     this.рябь?.dispose();
     this.марево?.dispose();
+    this.пылинки?.dispose();
     this.пыльДороги?.dispose();
     this.водаДороги?.dispose();
     this.следыКараванов?.dispose();
