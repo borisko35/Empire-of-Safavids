@@ -1417,6 +1417,14 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "living_history": {
+    "title": "Səfəvilərin canlı tarixi",
+    "choose": "Seçim et",
+    "chosen": "Seçim edildi",
+    "locked": "{level} səviyyə lazımdır",
+    "failed": "Seçim yadda saxlanmadı",
+    "stats": "Edilən tarixi seçimlər: {n}"
+  },
   "siege": {
     "started": "Təhlükə! Düşmənlər Təbriz qapılarındadır — sakinləri qoruyun!",
     "progress": "Məğlub edilən düşmənlər: {total} nəfərdən {kills}",

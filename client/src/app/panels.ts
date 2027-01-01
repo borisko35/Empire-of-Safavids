@@ -2743,6 +2743,8 @@ async function loadTasks(): Promise<void> {
         box.append(заметка);
       }
     } catch { /* наблюдение не обязано доезжать */ }
+    // «Живая история Сефевидов» (§417)
+    try { await renderHistory(box, charId); } catch { /* история не обязана доезжать */ }
     // «7 дней героя Империи» (§415)
     try { await renderWelcome(box, charId); } catch { /* приветственные награды не обязаны доезжать */ }
     // Конные турниры и праздники (§414)
@@ -2770,6 +2772,67 @@ async function loadTasks(): Promise<void> {
       box.append(row);
     }
   } catch { box.innerHTML = `<div class="lb-empty">${t('tasks.unavailable')}</div>`; }
+}
+
+// ── «Живая история Сефевидов» ───────────────────────────────
+
+async function renderHistory(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.history(characterId);
+  const lang = document.documentElement.lang;
+  const pick = (ru: string, en: string, az: string): string => lang === 'ru' ? ru : lang === 'az' ? az : en;
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('living_history.title');
+  box.append(head);
+
+  const stats = document.createElement('div');
+  stats.className = 'lb-empty';
+  stats.textContent = t('living_history.stats').replace('{n}', String(data.totalChoices));
+  box.append(stats);
+
+  for (const ev of data.events) {
+    const block = document.createElement('div');
+    block.className = 'friend-entry';
+    if (ev.chosenChoiceId) block.style.borderLeft = '2px solid #4AA86A';
+    const title = pick(ev.titleRu, ev.title, ev.titleAz);
+    const desc = pick(ev.descRu, ev.desc, ev.descAz);
+    block.innerHTML = `<span class="friend-name">${title}</span><span class="friend-info">${desc}</span>`;
+    const chosen = ev.choices.find((c) => c.id === ev.chosenChoiceId);
+    if (chosen) {
+      const out = pick(chosen.outcomeRu, chosen.outcome, chosen.outcomeAz);
+      const done = document.createElement('span');
+      done.className = 'friend-info';
+      done.textContent = `${t('living_history.chosen')}: ${pick(chosen.labelRu, chosen.label, chosen.labelAz)} — ${out}`;
+      block.append(done);
+    } else if (!ev.eligible) {
+      const locked = document.createElement('span');
+      locked.className = 'friend-info';
+      locked.textContent = t('living_history.locked').replace('{level}', String(ev.minLevel));
+      block.append(locked);
+    } else {
+      for (const c of ev.choices) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'region-travel';
+        btn.textContent = pick(c.labelRu, c.label, c.labelAz);
+        btn.title = pick(c.outcomeRu, c.outcome, c.outcomeAz);
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            await api.historyChoose(characterId, ev.id, c.id);
+            toast(t('living_history.chosen'), 'success');
+            await loadTasks();
+            refreshBars();
+          } catch {
+            toast(t('living_history.failed'), 'error');
+            btn.disabled = false;
+          }
+        };
+        block.append(btn);
+      }
+    }
+    box.append(block);
+  }
 }
 
 // ── «7 дней героя Империи» ──────────────────────────────────

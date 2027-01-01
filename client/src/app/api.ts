@@ -614,6 +614,28 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  history: (characterId: string) =>
+    req<{
+      totalChoices: number;
+      events: {
+        id: string; order: number; minLevel: number;
+        title: string; titleRu: string; titleAz: string;
+        desc: string; descRu: string; descAz: string;
+        chosenChoiceId: string | null; eligible: boolean;
+        choices: {
+          id: string; branch: string; faction: string; rep: number; title: string; gold?: number; exp?: number;
+          label: string; labelRu: string; labelAz: string;
+          outcome: string; outcomeRu: string; outcomeAz: string;
+          votes: number; chosenByMe: boolean;
+        }[];
+      }[];
+    }>(`/api/game/history?characterId=${encodeURIComponent(characterId)}`),
+
+  historyChoose: (characterId: string, eventId: string, choiceId: string) =>
+    req<{ success: boolean; eventId: string; choiceId: string; branch: string; title: string }>('/api/game/history/choose', {
+      method: 'POST', body: JSON.stringify({ characterId, eventId, choiceId }),
+    }),
+
   siege: (characterId: string) =>
     req<{ active: boolean; completed: boolean; kills: number; total: number }>(
       `/api/game/siege?characterId=${encodeURIComponent(characterId)}`),

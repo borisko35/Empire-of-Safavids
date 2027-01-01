@@ -1417,6 +1417,14 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "living_history": {
+    "title": "Living History of the Safavids",
+    "choose": "Make a choice",
+    "chosen": "Choice made",
+    "locked": "Requires level {level}",
+    "failed": "Choice was not saved",
+    "stats": "Historical choices made: {n}"
+  },
   "siege": {
     "started": "Alarm! Enemies are at the gates of Tabriz — protect the townsfolk!",
     "progress": "Raiders defeated: {kills} of {total}",

@@ -16,6 +16,7 @@ import { карьера } from '../systems/PoliticalCareer';
 import { турниры } from '../systems/TournamentService';
 import { приветствие } from '../systems/WelcomeRewards';
 import { осада } from '../systems/SiegeOnboarding';
+import { история } from '../systems/LivingHistory';
 import { QUESTS_DATABASE, getAvailableQuests } from '../data/quests';
 import { DUNGEONS_DATABASE, getDungeonsByLevel } from '../data/dungeons';
 import { getWorldBosses } from '../data/monsters';
@@ -1655,6 +1656,39 @@ gameRouter.post('/tournament/start', secureMiddleware, requireCharacterOwnership
     const result = await турниры.start(String(req.body?.characterId ?? ''), String(req.body?.raceId ?? ''));
     if (!result.ok) return res.status(400).json({ error: result.code });
     return res.json({ success: true, endsAt: result.endsAt, next: result.next });
+  })
+);
+
+// GET /api/game/history — «Живая история Сефевидов»: события и выборы (§417)
+gameRouter.get('/history', secureMiddleware,
+  asyncHandler(async (req: Request, res: Response) => {
+    const characterId = String(req.query.characterId ?? '');
+    if (!characterId) return res.status(400).json({ error: 'characterId is required' });
+    const свой = await characterService.getCharacterById(characterId).catch(() => null);
+    if (!свой || свой.userId !== req.userId) {
+      return res.status(403).json({ error: 'Character does not belong to you' });
+    }
+    return res.json(await история.status(characterId));
+  })
+);
+
+// POST /api/game/history/choose — сделать исторический выбор (§417)
+gameRouter.post('/history/choose', secureMiddleware, requireCharacterOwnership(),
+  asyncHandler(async (req: Request, res: Response) => {
+    const result = await история.choose(
+      String(req.body?.characterId ?? ''),
+      String(req.body?.eventId ?? ''),
+      String(req.body?.choiceId ?? ''),
+    );
+    if (!result.ok) return res.status(400).json({ error: result.code });
+    return res.json({
+      success: true,
+      eventId: result.event.id,
+      choiceId: result.choice.id,
+      branch: result.choice.branch,
+      title: result.choice.title,
+      reputation: result.reputation,
+    });
   })
 );
 

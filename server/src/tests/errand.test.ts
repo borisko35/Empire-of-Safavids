@@ -27,6 +27,8 @@ import { PETS_DATABASE } from '../services/PetService';
 import { MOUNTS } from '../systems/MountSystem';
 import { SIEGE_MONSTER_ID, SIEGE_TOTAL, SIEGE_QUEST_ID, SIEGE_REWARD_GOLD, SIEGE_REWARD_EXP } from '../systems/SiegeOnboarding';
 import { MONSTERS_DATABASE } from '../data/monsters';
+import { HISTORICAL_EVENTS } from '../data/historicalEvents';
+import { FACTIONS } from '../services/ReputationService';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -161,6 +163,46 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Живая история Сефевидов (§417)', () => {
+  it('у событий есть ветви, фракции и тексты на трёх языках', () => {
+    expect(HISTORICAL_EVENTS.length).toBeGreaterThanOrEqual(3);
+    const factions = FACTIONS.map(f => f.id);
+    const ids = new Set<string>();
+    for (const ev of HISTORICAL_EVENTS) {
+      expect(ids.has(ev.id)).toBe(false);
+      ids.add(ev.id);
+      expect(ev.choices.length).toBeGreaterThanOrEqual(2);
+      expect({ id: ev.id, ru: !!ev.titleRu, en: !!ev.title, az: !!ev.titleAz }).toEqual({ id: ev.id, ru: true, en: true, az: true });
+      expect({ id: ev.id, ru: !!ev.descRu, en: !!ev.desc, az: !!ev.descAz }).toEqual({ id: ev.id, ru: true, en: true, az: true });
+      for (const c of ev.choices) {
+        expect({ ev: ev.id, faction: factions.includes(c.faction) }).toEqual({ ev: ev.id, faction: true });
+        expect(c.rep).toBeGreaterThan(0);
+        expect({ c: c.id, ru: !!c.labelRu, en: !!c.label, az: !!c.labelAz }).toEqual({ c: c.id, ru: true, en: true, az: true });
+        expect({ c: c.id, ru: !!c.outcomeRu, en: !!c.outcome, az: !!c.outcomeAz }).toEqual({ c: c.id, ru: true, en: true, az: true });
+      }
+      // Варианты одного события ведут в разные ветви
+      expect(new Set(ev.choices.map(c => c.branch)).size).toBe(ev.choices.length);
+    }
+  });
+
+  it('выбор сохраняется один раз и меняет репутацию через сервис', () => {
+    const src = читать('server/src/systems/LivingHistory.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    must(/ON CONFLICT \(character_id, event_id\) DO NOTHING/.test(src), 'нет защиты от повторного выбора');
+    must(/addReputation\(characterId, choice\.faction, choice\.rep\)/.test(src), 'репутация не меняется');
+    must(/character_titles/.test(src), 'титул не выдаётся');
+    must(/addGoldReward\(characterId, choice\.gold\)/.test(src), 'золото мимо addGoldReward');
+    must(/DELETE FROM character_history/.test(src), 'неудачная выдача не откатывает выбор');
+    must(/gameRouter\.get\('\/history'/.test(routes), 'нет маршрута истории');
+    must(/gameRouter\.post\('\/history\/choose'/.test(routes), 'нет маршрута выбора');
+    must(/api\.historyChoose\(characterId, ev\.id, c\.id\)/.test(panel), 'кнопка выбора не подключена');
+    must(/renderHistory\(box, charId\)/.test(panel), 'раздел не вызван в панели задач');
+    must(/historyChoose: \(characterId: string/.test(apiSrc), 'клиент не зовёт выбор');
   });
 });
 
