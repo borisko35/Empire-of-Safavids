@@ -34,6 +34,7 @@ buildCaravanseraiTorches, buildVillageSwords, buildBazaarChests,
   buildMarketCart, buildGallowsPalisade, buildPortRoadBarricade, buildCaravanseraiWindmill,
   buildMillPlough, buildVillageGrindstone,
   bridgeAt, waterSurfaceY, WORLD_HALF, CITY, CAMP, LAKE, COLLIDERS, FAUNA_COLLIDERS, CIV_COLLIDERS, MAT,
+  desertMask, forestMask,
 } from './terrain';
 import { waterMaterials, followSeaToCamera, качающиеся, setGroundState, setSnowOnSurfaces, setPuddles, дымныеТрубы, лодкиУПира, чайкиНаПричале, hash2, огниФонарей } from './terrain';
 import { createSky, SkyHandle, SKY_RADIUS } from './sky';
@@ -326,6 +327,15 @@ const FACE_TURN_RATE = 10;
  */
 const ROLL_RATE = 1.1;
 const ROLL_LIMIT = 0.6;
+// Цвета света и дымки — по одному объекту на мир, а не new THREE.Color()
+// каждый кадр: старые объекты каждую секунду шли в мусор.
+const СВЕТ_ТУЧ = new THREE.Color(0xb8c4d2);
+const СВЕТ_ЗАКАТА = new THREE.Color(0xffb36b);
+const ДЫМКА_ПУСТЫНИ = new THREE.Color(0xdfb88a);
+const ДЫМКА_ЛЕСА = new THREE.Color(0x9db198);
+// Рабочие векторы кадра: в update они перезаписываются, а не создаются заново.
+const _направлениеСвета = new THREE.Vector3();
+const _позаЛестницы = new THREE.Vector3();
 /**
  * Окно связки ударов, мс. Повторный клик внутри окна — вторая стадия
  * (обратный замах), клик позже — связка начинается заново с первой.
@@ -432,6 +442,8 @@ export class World3D {
    */
   private lamps: { light: THREE.PointLight; base: number }[] = [];
   private flames: THREE.Mesh[] = [];
+  /** Меш водопада: ищется в сцене один раз, а не обходом всего дерева за кадр. */
+  private waterfallMesh: THREE.Mesh | null = null;
   /** Дым над большими огнями (§255): костёр в лагере и факелы караван-сарая. */
   private дым: { дым: Puffs; x: number; y: number; z: number; таймер: number }[] = [];
   /** Пыльные вихри в пустыне (§257). */
@@ -3276,10 +3288,9 @@ private roll = 0;
         (this.keys.has('KeyW') || this.keys.has('ArrowUp'))) {
       let ближайшая: THREE.Object3D | null = null;
       let дальность = 1.4;
-      const позы = new THREE.Vector3();
       for (const цель of this.climbTargets) {
-        цель.getWorldPosition(позы);
-        const d = Math.hypot(позы.x - me.pos.x, позы.z - me.pos.z);
+        цель.getWorldPosition(_позаЛестницы);
+        const d = Math.hypot(_позаЛестницы.x - me.pos.x, _позаЛестницы.z - me.pos.z);
         if (d < дальность) { дальность = d; ближайшая = цель; }
       }
       const вершина = (ближайшая?.userData as { ladderTop?: number } | undefined)?.ladderTop ?? 0;
@@ -3688,7 +3699,7 @@ if (isMe && moving) {
     const sunDir = this.sky.sunDirection;
 
     const useMoon = sunDir.y < 0.05;
-    const lightDir = useMoon ? sunDir.clone().multiplyScalar(-1) : sunDir;
+    const lightDir = useMoon ? _направлениеСвета.copy(sunDir).multiplyScalar(-1) : sunDir;
 
     // Марево в жару (§265): над горизонтом в полдень в ясную погоду. В пасмурок
     // и в дождь марева нет, ночью — тоже.
@@ -3792,10 +3803,21 @@ if (isMe && moving) {
     const dim = 1 - this.sky.overcast * 0.45;
     this.sun.intensity = (useMoon ? 0.5 : 0.25 + dayI * 2.95) * dim;
     this.hemi.intensity = (0.26 + dayI * 0.64) * (1 - this.sky.overcast * 0.3);
-    this.sun.color.setHex(useMoon ? 0x9db4e8 : night > 0.4 ? 0xffc98a : 0xffe8c0);
+    if (useMoon) {
+      this.sun.color.setHex(0x9db4e8);
+    } else if (night > 0.4) {
+      this.sun.color.setHex(0xffc98a);
+    } else {
+      this.sun.color.setHex(0xffe8c0);
+      // Низкое солнце золотит свет: чем ближе к горизонту, тем теплее, и
+      // тем слабее, чем плотнее тучи. Раньше тепло давал только флаг
+      // night > 0.4, а сам час восхода и заката не влиял на цвет.
+      const золото = Math.max(0, Math.min(1, (0.42 - sunDir.y) / 0.34)) * (1 - this.sky.overcast * 0.6);
+      if (золото > 0.01) this.sun.color.lerp(СВЕТ_ЗАКАТА, золото * 0.6);
+    }
     if (this.sky.overcast > 0.3) {
       // В дождь и бурю свет холоднее — тучи отражают серое небо
-      this.sun.color.lerp(new THREE.Color(0xb8c4d2), (this.sky.overcast - 0.3) / 0.7 * 0.5);
+      this.sun.color.lerp(СВЕТ_ТУЧ, (this.sky.overcast - 0.3) / 0.7 * 0.5);
     }
     // Окна ночью горят ТЁПЛЫМ светом изнутри (приёмка 7.11.2026: окна
     // светились холодными СИНИМИ плитами — emissive стекла был константой
@@ -3812,17 +3834,36 @@ if (isMe && moving) {
     // Туман под цвет горизонта — сцена сливается с куполом
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(this.sky.horizonColor);
+    // У мест своя дымка: над пустыней тёплая, у лесной стороны зеленоватая.
+    // Примесь мала (до 12%) и гаснет ночью и в пасмурность, иначе спорит с
+    // цветом неба, но даль отделяет пустыню от леса и от степи.
+    const силаДымки = (1 - night) * (1 - this.sky.overcast) * 0.12;
+    if (силаДымки > 0.001) {
+      const пустыня = desertMask(me.pos.x, me.pos.z);
+      const лес = forestMask(me.pos.x, me.pos.z);
+      if (пустыня > 0.01) fog.color.lerp(ДЫМКА_ПУСТЫНИ, пустыня * силаДымки);
+      if (лес > 0.01) fog.color.lerp(ДЫМКА_ЛЕСА, лес * силаДымки);
+    }
     // Гомон базара — только в городе
     const inCity = Math.hypot(me.pos.x - CITY.x, me.pos.z - CITY.z) < CITY.radius + 12;
     if (inCity !== this.lastInCity) {
       this.lastInCity = inCity;
       audio.setCity(inCity);
     }
-    // Водопад: прокрутка текстуры струй
-    const waterfall = this.scene.getObjectByName('waterfall');
-    if (waterfall) {
-      const mat = (waterfall as THREE.Mesh).material as THREE.MeshBasicMaterial;
-      if (mat.map) mat.map.offset.y = (mat.map.offset.y - dt * 0.55) % 1;
+    // Водопад: прокрутка текстуры струй. Меш ищется один раз, а не обходом
+    // всей сцены каждый кадр. Смещение заворачивается в [0, 1): остаток от
+    // отрицательного числа в JS отрицателен, и смещение уходило в минус без
+    // предела — на долгом заходе float терял точность.
+    if (!this.waterfallMesh) {
+      const found = this.scene.getObjectByName('waterfall');
+      if (found) this.waterfallMesh = (found as THREE.Mesh).isMesh ? (found as THREE.Mesh) : null;
+    }
+    if (this.waterfallMesh) {
+      const mat = this.waterfallMesh.material as THREE.MeshBasicMaterial;
+      if (mat.map) {
+        const next = (mat.map.offset.y - dt * 0.55) % 1;
+        mat.map.offset.y = next < 0 ? next + 1 : next;
+      }
     }
     // Факелы и костёр
     // Погода обновляется после записи цвета тумана из неба,

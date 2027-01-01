@@ -98,6 +98,13 @@ export function createWeather(scene: THREE.Scene, audio: typeof audioType): Weat
   let flashEl: HTMLDivElement | null = null;
   const fog = scene.fog as THREE.Fog | null;
   const fogHome = fog ? { near: fog.near, far: fog.far, color: fog.color.getHex() } : null;
+  // Текущая основа тумана. Мир каждый кадр кладёт в него цвет горизонта
+  // (день/ночь/закат), а погода добавляет свою дымку поверх — не подменяет
+  // его исходным серым. До этого в песчаную бурю ночью туман становился
+  // дневным серым, и сцена переставала сливаться с небом.
+  const fogBase = new THREE.Color(fog ? fog.color.getHex() : 0xb9c4c9);
+  const fogTintFog = new THREE.Color(0xc6ccd2);
+  const fogTintSand = new THREE.Color(0xc9a06a);
   let fogK = 0;
   let sandK = 0;
   let snowT = 0;
@@ -312,14 +319,14 @@ export function createWeather(scene: THREE.Scene, audio: typeof audioType): Weat
       if (fog && fogHome) {
         fog.near = fogHome.near;
         fog.far = fogHome.far;
-        fog.color.setHex(fogHome.color);
+        fog.color.copy(fogBase);
         fogK = 0;
       }
       if (kind === 'fog' && fog && fogHome) {
         // Было 0.6/0.7 — при дальности сцены 400+ м туман был почти незаметен
         fog.near = fogHome.near * 0.25;
         fog.far = fogHome.far * 0.3;
-        fog.color.setHex(fogHome.color).lerp(new THREE.Color(0xc6ccd2), 0.8);
+        fog.color.copy(fogBase).lerp(fogTintFog, 0.8);
       }
     },
 
@@ -365,6 +372,9 @@ export function createWeather(scene: THREE.Scene, audio: typeof audioType): Weat
       // Не обновляем погоду внутри зданий
       if (inside) return;
       const d = Math.min(dt, 0.05);
+      // Пока погода не подкрашивает туман (fogK === 0), запоминаем цвет от мира:
+      // именно от него она считает свою дымку.
+      if (fog && fogK === 0) fogBase.copy(fog.color);
       const raining = kind === 'rain' || kind === 'storm';
 
       // Дождь падает вокруг игрока (абсолютные координаты, порог — земля+0.3)
@@ -501,7 +511,7 @@ export function createWeather(scene: THREE.Scene, audio: typeof audioType): Weat
         fogK += Math.sign(fogTarget - fogK) * Math.min(Math.abs(fogTarget - fogK), d * 0.5);
         fog.near = fogHome.near + (25 - fogHome.near) * fogK;
         fog.far = fogHome.far + (170 - fogHome.far) * fogK;
-        fog.color.setHex(fogHome.color).lerp(new THREE.Color(0xc9a06a), fogK * 0.7);
+        fog.color.copy(fogBase).lerp(fogTintSand, fogK * 0.7);
       }
     },
 

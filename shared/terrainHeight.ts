@@ -402,17 +402,42 @@ export const TERRAIN_SEG = 450;
  */
 export function meshHeight(x: number, z: number): number {
   const half = WORLD_HALF;
-  const step = (WORLD_HALF * 2) / TERRAIN_SEG;
   const fx = clamp01((x + half) / (WORLD_HALF * 2)) * TERRAIN_SEG;
   const fz = clamp01((z + half) / (WORLD_HALF * 2)) * TERRAIN_SEG;
   const i = Math.min(TERRAIN_SEG - 1, Math.floor(fx));
   const j = Math.min(TERRAIN_SEG - 1, Math.floor(fz));
   const lx = fx - i, lz = fz - j;
-  const x0 = -half + i * step, x1 = x0 + step;
-  const z0 = -half + j * step, z1 = z0 + step;
-  const h00 = terrainHeight(x0, z0), h10 = terrainHeight(x1, z0);
-  const h01 = terrainHeight(x0, z1), h11 = terrainHeight(x1, z1);
+  const h00 = узелВысоты(i, j), h10 = узелВысоты(i + 1, j);
+  const h01 = узелВысоты(i, j + 1), h11 = узелВысоты(i + 1, j + 1);
   return (h00 * (1 - lx) + h10 * lx) * (1 - lz) + (h01 * (1 - lx) + h11 * lx) * lz;
+}
+
+// ── Кэш высот узлов сетки рельефа ────────────────────────────
+//
+// meshHeight зовут каждый кадр: пол под игроком, камера, горожане, звери,
+// дорожный транспорт. Один вызов считает terrainHeight в четырёх узлах, а
+// terrainHeight — десяток fbm и полтора десятка ровнялок. Узлы сетки
+// неподвижны, поэтому высота каждого считается один раз и лежит в массиве.
+// Точность double — та же, что у terrainHeight: числа не меняются, меняется
+// только число пересчётов. Память: (TERRAIN_SEG + 1)² × 8 байт ≈ 1.6 МБ.
+let узлыВысот: Float64Array | null = null;
+
+function узелВысоты(i: number, j: number): number {
+  const сторона = TERRAIN_SEG + 1;
+  if (!узлыВысот) {
+    узлыВысот = new Float64Array(сторона * сторона);
+    узлыВысот.fill(Number.NaN);
+  }
+  const k = j * сторона + i;
+  let h = узлыВысот[k];
+  // NaN — признак «ещё не считали»: сравнение с собой ложно только у NaN.
+  if (h !== h) {
+    const half = WORLD_HALF;
+    const step = (WORLD_HALF * 2) / TERRAIN_SEG;
+    h = terrainHeight(-half + i * step, -half + j * step);
+    узлыВысот[k] = h;
+  }
+  return h;
 }
 
 /**
@@ -420,13 +445,18 @@ export function meshHeight(x: number, z: number): number {
  * Именно её должны использовать персонажи, NPC и животные — иначе
  * проваливаются между вершинами.
  */
+let плитаГорода = Number.NaN;
+
 export function groundHeight(x: number, z: number): number {
   let h = meshHeight(x, z);
 
   // Плита площади Исфахана стоит над землёй — сущности стоят на ней
   const dCity = Math.hypot(x - CITY.x, z - CITY.z);
   if (dCity < CITY.radius * 0.98) {
-    const plazaTop = terrainHeight(CITY.x, CITY.z) + 0.3;
+    // Высота плиты — константа мира, а не пересчёт terrainHeight на каждый
+    // шаг персонажа и горожан внутри стен.
+    if (плитаГорода !== плитаГорода) плитаГорода = terrainHeight(CITY.x, CITY.z) + 0.3;
+    const plazaTop = плитаГорода;
     const t = smoothstep(clamp01((CITY.radius * 0.98 - dCity) / 2.5));
     h = Math.max(h, h * (1 - t) + plazaTop * t);
   }

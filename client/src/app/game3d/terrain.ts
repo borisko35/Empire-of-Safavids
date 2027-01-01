@@ -1773,15 +1773,29 @@ export function buildTerrain(scene: THREE.Scene): THREE.Mesh {
   const cGrass = new THREE.Color(0x5d7345);
   const cForest = new THREE.Color(0x3d5230);
   const cRock = new THREE.Color(0x7d828e);
+  const cRockDesert = new THREE.Color(0xb08a5e);
   const cSnow = new THREE.Color(0xe8ecf2);
   const cRoad = new THREE.Color(0xb59d72);
   const cBed = new THREE.Color(0x8a7a58);
   const tmp = new THREE.Color();
+  const камень = new THREE.Color();
+
+  // Сначала высоты, потом нормали, и только потом краска: уклон склона нужен
+  // камню и снегу, а уклон — это нормаль. Раньше нормали считались после
+  // раскраски, и крутые скалы ниже 16 м красились травой.
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    pos.setY(i, terrainHeight(x, z));
+  }
+  geo.computeVertexNormals();
+  const нормали = geo.attributes.normal as THREE.BufferAttribute;
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    const h = terrainHeight(x, z);
-    pos.setY(i, h);
+    const h = pos.getY(i);
+    // Уклон в метрах на метр: 0 — ровное место, 0.27 — 15°, 1 — 45°.
+    const уклон = Math.hypot(нормали.getX(i), нормали.getZ(i)) / Math.max(0.25, нормали.getY(i));
+    const крутизна = clamp01((уклон - 0.22) / 0.5);
 
     // Биомная раскраска
     const dm = desertMask(x, z);
@@ -1790,8 +1804,28 @@ export function buildTerrain(scene: THREE.Scene): THREE.Mesh {
     tmp.copy(cSand).lerp(cGrass, g * 0.85);
     tmp.lerp(cForest, fm * 0.8);
     tmp.lerp(cDesert, dm * 0.9);
-    if (h > 16) tmp.lerp(cRock, clamp01((h - 16) / 14));
-    if (h > 44) tmp.lerp(cSnow, clamp01((h - 44) / 12));
+
+    // Камень: по высоте (линия неровная, а не ровные 16 м) и по крутизне.
+    // Скалы и обрывы — камень на любой высоте, в пустыне это тёплый песчаник.
+    // Слои дают камню рисунок: без них гора — серая заливка.
+    const линияКамня = 15 + (fbm(x / 42 + 3.7, z / 42 - 5.1) - 0.5) * 8;
+    const каменьПоВысоте = clamp01((h - линияКамня) / 13);
+    const каменьПоКрутизне = крутизна * clamp01((h - 5) / 7);
+    const каменьДоля = clamp01(Math.max(каменьПоВысоте, каменьПоКрутизне));
+    if (каменьДоля > 0.01) {
+      const слои = 0.86 + vnoise(x * 0.055 + h * 0.42, z * 0.055 - h * 0.12) * 0.28;
+      камень.copy(cRockDesert).lerp(cRock, 1 - dm * 0.85).multiplyScalar(слои);
+      tmp.lerp(камень, каменьДоля * 0.94);
+    }
+
+    // Снег: линия снега ниже на северной стороне и на полках, а с отвесных
+    // стен его сдувает. Раньше снег включался ровно на 44 м без уклона и
+    // без севера, и одна и та же белая шапка лежала на всех горах мира.
+    const север = clamp01((-z - 250) / 700);
+    const линияСнега = 41 - север * 7 + (fbm(x / 55 - 3, z / 55 + 8) - 0.5) * 10;
+    const снег = clamp01((h - линияСнега) / 10) * clamp01(1 - крутизна * 0.9);
+    if (снег > 0.01) tmp.lerp(cSnow, снег * 0.92);
+
     if (waterMask(x, z) > 0.35) tmp.lerp(cBed, 0.85);
     if (isRoad(x, z)) tmp.lerp(cRoad, 0.75);
     // Лёгкая пестрота
@@ -1808,7 +1842,6 @@ export function buildTerrain(scene: THREE.Scene): THREE.Mesh {
   // Исходные цвета земли — их снег отбеливает, а сохнуть земля должна
   // возвращаться к ним, а не к серому (§262).
   цветаЗемли = colors.slice();
-  geo.computeVertexNormals();
 
   // ЗЕМЛЯ БЫЛА ОДНИМ РОВНЫМ ТОНОМ, И ЭТО САМОЕ ЗАМЕТНОЕ «КАРТОННОЕ» МЕСТО.
   //
