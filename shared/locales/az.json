@@ -1417,6 +1417,15 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "welcome": {
+    "title": "İmperiya qəhrəmanının 7 günü",
+    "progress": "{total} gündən {done}",
+    "day": "{n}-ci gün",
+    "claim": "Mükafatı al",
+    "wait": "Növbəti mükafat 20 saatdan sonra",
+    "claimed": "{day}-ci gün: mükafat alındı",
+    "complete": "Bütün yeddi mükafat sənindir. İmperiya qəhrəmanına şöhrət!"
+  },
   "tournament": {
     "title": "At yarışları və festivallar",
     "festival": "Festival",
@@ -1585,6 +1594,7 @@
     "arm_leather_vest": "Dəri Yelek",
     "arm_qizilbash_armor": "Qızılbaş Lövhə Zirhi",
     "arm_silk_robe": "İsfahan İpək Xalatı",
+    "arm_hero_khalat": "İmperiya Qəhrəmanının Xalatı",
     "arm_mirror_char_aina": "Çahar-Ayna Güzgü Zirhi",
     "acc_turquoise_ring": "Nişapur Firuzə Üzüyü",
     "acc_silk_road_amulet": "İpək Yolu Medalyonu",

@@ -2743,6 +2743,8 @@ async function loadTasks(): Promise<void> {
         box.append(заметка);
       }
     } catch { /* наблюдение не обязано доезжать */ }
+    // «7 дней героя Империи» (§415)
+    try { await renderWelcome(box, charId); } catch { /* приветственные награды не обязаны доезжать */ }
     // Конные турниры и праздники (§414)
     try { await renderTournaments(box, charId); } catch { /* турниры не обязаны доезжать */ }
     if (!data.tasks.length) {
@@ -2768,6 +2770,61 @@ async function loadTasks(): Promise<void> {
       box.append(row);
     }
   } catch { box.innerHTML = `<div class="lb-empty">${t('tasks.unavailable')}</div>`; }
+}
+
+// ── «7 дней героя Империи» ──────────────────────────────────
+
+async function renderWelcome(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.welcome(characterId);
+  const en = document.documentElement.lang === 'en';
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('welcome.title') + ` · ${t('welcome.progress').replace('{done}', String(data.daysClaimed)).replace('{total}', String(data.days.length))}`;
+  box.append(head);
+
+  if (data.completed) {
+    const done = document.createElement('div');
+    done.className = 'lb-empty';
+    done.textContent = t('welcome.complete');
+    box.append(done);
+  }
+
+  for (const d of data.days) {
+    const row = document.createElement('div');
+    row.className = 'friend-entry';
+    if (d.claimed) row.style.borderLeft = '2px solid #4AA86A';
+    const name = en ? d.title : d.titleRu;
+    const desc = en ? d.desc : d.descRu;
+    row.innerHTML = `<span class="friend-name">${t('welcome.day').replace('{n}', String(d.day))}: ${name}</span>` +
+      `<span class="friend-info">${desc}</span>` +
+      (d.claimed ? `<span class="lb-value">✓</span>` : '');
+    if (d.current && !data.completed) {
+      if (data.ready) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'region-travel';
+        btn.textContent = t('welcome.claim');
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            await api.welcomeClaim(characterId);
+            toast(t('welcome.claimed').replace('{day}', String(d.day)), 'success');
+            await loadTasks();
+            refreshBars();
+          } catch {
+            btn.disabled = false;
+          }
+        };
+        row.append(btn);
+      } else {
+        const wait = document.createElement('span');
+        wait.className = 'friend-info';
+        wait.textContent = t('welcome.wait');
+        row.append(wait);
+      }
+    }
+    box.append(row);
+  }
 }
 
 // ── Конные турниры и фестивали ─────────────────────────────

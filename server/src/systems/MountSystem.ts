@@ -116,6 +116,18 @@ export const MOUNTS: Record<string, MountDefinition> = {
     description: 'Мифическая птица Симург. Умеет летать. Дроп с мирового босса Симург.',
     iconPath: 'icons/mounts/young_simurgh.png',
   },
+  'mount_hero_steed': {
+    id: 'mount_hero_steed',
+    name: 'Hero Steed',
+    nameRu: 'Скакун Героя',
+    type: 'horse',
+    baseSpeed: 7.5, maxSpeed: 12.0,
+    stamina: 180, carryBonus: 25,
+    combatAllowed: false, minLevel: 1,
+    rarity: 'legendary',
+    description: 'Быстрый конь Героя Империи. Награда седьмого дня программы.',
+    iconPath: 'icons/mounts/qizilbash_warhorse.png',
+  },
   'mount_ghost_ship': {
     id: 'mount_ghost_ship',
     name: 'Ghost Ship',

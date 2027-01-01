@@ -21,6 +21,10 @@ import { ERRAND_TEMPLATES } from '../systems/PersonalErrands';
 import { npcReputationReaction } from '../services/ReputationService';
 import { NPC_DIALOGUES } from '../data/npcDialogues';
 import { RACES, raceCheckpoints, RACE_RADIUS } from '../systems/TournamentService';
+import { WELCOME_DAYS, WELCOME_DAYS_COUNT, WELCOME_INTERVAL_MS } from '../systems/WelcomeRewards';
+import { ITEMS_DATABASE } from '../data/items';
+import { PETS_DATABASE } from '../services/PetService';
+import { MOUNTS } from '../systems/MountSystem';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -155,6 +159,47 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('7 дней героя Империи (§415)', () => {
+  it('семь дней и семь разных наград, все цели существуют', () => {
+    expect(WELCOME_DAYS.length).toBe(WELCOME_DAYS_COUNT);
+    expect(WELCOME_INTERVAL_MS).toBe(20 * 60 * 60 * 1000);
+    expect(WELCOME_DAYS.map(d => d.day)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    const kinds = new Set<string>();
+    for (const d of WELCOME_DAYS) {
+      const rw = d.reward;
+      kinds.add(rw.kind);
+      if (rw.kind === 'item' && rw.itemId !== 'weapon_upgrade') {
+        expect({ day: d.day, exists: Boolean(ITEMS_DATABASE[rw.itemId]) }).toEqual({ day: d.day, exists: true });
+      }
+      if (rw.kind === 'pet') {
+        expect({ day: d.day, exists: PETS_DATABASE.some(p => p.id === rw.petId) }).toEqual({ day: d.day, exists: true });
+      }
+      if (rw.kind === 'mount') {
+        expect({ day: d.day, exists: Boolean(MOUNTS[rw.mountId]) }).toEqual({ day: d.day, exists: true });
+      }
+    }
+    expect({ kinds: [...kinds].sort() }).toEqual({ kinds: ['gold', 'item', 'mount', 'pet', 'title'] });
+  });
+
+  it('выдача защищена от двойного нажатия и идёт через общие награды', () => {
+    const src = читать('server/src/systems/WelcomeRewards.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    must(/RETURNING days_claimed/.test(src), 'нет атомарного захвата дня');
+    must(/last_claim_at <= NOW\(\) - \(\$2 \|\| ' milliseconds'\)::interval/.test(src), 'нет 20-часовой паузы');
+    must(/addGoldReward\(characterId, reward\.amount\)/.test(src), 'золото мимо addGoldReward');
+    must(/INSERT INTO character_titles/.test(src), 'титул не выдаётся');
+    must(/mounts\.addMount\(characterId, reward\.mountId\)/.test(src), 'скакун не выдаётся');
+    must(/pets\.acquirePet\(characterId, reward\.petId\)/.test(src), 'питомец не выдаётся');
+    must(/gameRouter\.get\('\/welcome'/.test(routes), 'нет маршрута прогресса');
+    must(/gameRouter\.post\('\/welcome\/claim'/.test(routes), 'нет маршрута выдачи');
+    must(/api\.welcomeClaim\(characterId\)/.test(panel), 'кнопка выдачи не подключена');
+    must(/renderWelcome\(box, charId\)/.test(panel), 'раздел не вызван в панели задач');
+    must(/welcomeClaim: \(characterId: string\)/.test(apiSrc), 'клиент не зовёт выдачу');
   });
 });
 

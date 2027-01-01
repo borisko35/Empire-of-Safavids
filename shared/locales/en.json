@@ -1417,6 +1417,15 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "welcome": {
+    "title": "7 days of the Empire's hero",
+    "progress": "{done} of {total}",
+    "day": "Day {n}",
+    "claim": "Claim reward",
+    "wait": "Next reward in 20 hours",
+    "claimed": "Day {day}: reward received",
+    "complete": "All seven rewards are yours. Glory to the hero of the Empire!"
+  },
   "tournament": {
     "title": "Horse tournaments and festivals",
     "festival": "Festival",
@@ -1585,6 +1594,7 @@
     "arm_leather_vest": "Leather Vest",
     "arm_qizilbash_armor": "Qizilbash Plate Armor",
     "arm_silk_robe": "Isfahan Silk Robe",
+    "arm_hero_khalat": "Hero's Khalat",
     "arm_mirror_char_aina": "Char-Aina Mirror Armor",
     "acc_turquoise_ring": "Turquoise Ring of Nishapur",
     "acc_silk_road_amulet": "Silk Road Amulet",

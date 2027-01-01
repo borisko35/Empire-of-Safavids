@@ -37,6 +37,10 @@ export const PETS_DATABASE: PetDef[] = [
     base_strength: 20, base_agility: 15, base_intelligence: 20,
     ability_name: 'Dragon Fire', ability_name_ru: 'Драконий Огонь', ability_damage: 60, ability_cooldown: 20,
     model_path: 'models/pets/baby_dragon.fbx' },
+  { id: 'pet_hero_falcon', name: 'Imperial Falcon', name_ru: 'Имперский Сокол', type: 'scout', rarity: 'legendary',
+    base_strength: 4, base_agility: 16, base_intelligence: 8,
+    ability_name: 'Eye of the Hawk', ability_name_ru: 'Глаз Сокола', ability_damage: 12, ability_cooldown: 12,
+    model_path: 'models/pets/falcon.fbx' },
 ];
 
 export interface PlayerPet {

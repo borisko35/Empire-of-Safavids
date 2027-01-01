@@ -614,6 +614,21 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  welcome: (characterId: string) =>
+    req<{
+      daysClaimed: number;
+      completed: boolean;
+      nextDay: number | null;
+      ready: boolean;
+      nextAt: number | null;
+      days: { day: number; title: string; titleRu: string; desc: string; descRu: string; claimed: boolean; current: boolean }[];
+    }>(`/api/game/welcome?characterId=${encodeURIComponent(characterId)}`),
+
+  welcomeClaim: (characterId: string) =>
+    req<{ success: boolean; day: number; title: string; titleRu: string }>('/api/game/welcome/claim', {
+      method: 'POST', body: JSON.stringify({ characterId }),
+    }),
+
   tournament: (characterId: string) =>
     req<{
       races: { id: string; name: string; nameRu: string; region: string; timeLimitMs: number; rewardGold: number; rewardExp: number; bestMs: number | null; checkpoints: { x: number; z: number }[] }[];
