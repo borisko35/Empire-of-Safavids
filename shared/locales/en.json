@@ -1472,6 +1472,16 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "login_streak": {
+    "title": "Daily Login",
+    "intro": "Log in every day and claim a reward. The streak grows up to 7 days, a missed day resets it.",
+    "streak": "Streak day: {n} of {max}",
+    "today": "Reward: {gold} gold · {exp} exp",
+    "claim": "Claim reward",
+    "claimed": "Already claimed today",
+    "success": "+{gold} gold · +{exp} exp",
+    "failed": "Reward is not available yet"
+  },
   "promo": {
     "title": "Invite a Friend",
     "intro": "Share your code with a new player. Your friend gets gold and exp, and you get a reward for the invite.",

@@ -1472,6 +1472,16 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "login_streak": {
+    "title": "Gündəlik giriş",
+    "intro": "Hər gün daxil ol və mükafatı götür. Seriya 7 günə qədər artır, buraxılan gün onu sıfırlayır.",
+    "streak": "Seriya günü: {max} gündən {n}",
+    "today": "Mükafat: {gold} qızıl · {exp} təcrübə",
+    "claim": "Mükafatı götür",
+    "claimed": "Bu gün artıq alınıb",
+    "success": "+{gold} qızıl · +{exp} təcrübə",
+    "failed": "Mükafat hələ əlçatan deyil"
+  },
   "promo": {
     "title": "Dostu dəvət et",
     "intro": "Kodu yeni oyunçu ilə paylaş. Dostun qızıl və təcrübə alır, sən isə dəvət üçün mükafat.",

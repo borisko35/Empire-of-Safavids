@@ -630,6 +630,15 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  dailyLogin: (characterId: string) =>
+    req<{ streak: number; nextStreak: number; totalClaims: number; canClaim: boolean; maxStreak: number; rewardGold: number; rewardExp: number }>(
+      `/api/game/daily-login?characterId=${encodeURIComponent(characterId)}`),
+
+  dailyLoginClaim: (characterId: string) =>
+    req<{ success: boolean; streak: number; gold: number; exp: number }>('/api/game/daily-login/claim', {
+      method: 'POST', body: JSON.stringify({ characterId }),
+    }),
+
   referral: (characterId: string) =>
     req<{
       code: string; invitedCount: number; redeemed: boolean; newcomerMaxLevel: number;

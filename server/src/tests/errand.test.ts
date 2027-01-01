@@ -35,6 +35,7 @@ import { NPC_GIFT_COST, NPC_GIFT_INTERVAL_MS } from '../services/NpcMemoryServic
 import { NPC_DYNAMIC_PROFILES } from '../data/npcDynamicProfiles';
 import { LEGACY_TITLE_RU, LEGACY_GOLD, LEGACY_EXP, LEGACY_REQUIRED_CONSEQUENCES } from '../systems/StoryLegacy';
 import { promoCodeFor, normalizePromoCode, PROMO_NEWCOMER_MAX_LEVEL, PROMO_INVITER_GOLD, PROMO_REDEEMER_GOLD } from '../systems/PromoReferrals';
+import { LOGIN_STREAK_MAX, LOGIN_REWARDS, loginRewardFor } from '../systems/DailyLogin';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -169,6 +170,39 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Ежедневный вход и серия дней (§424)', () => {
+  it('награда растёт по дням серии и ограничена седьмым днём', () => {
+    expect(LOGIN_STREAK_MAX).toBe(7);
+    expect(LOGIN_REWARDS.length).toBe(LOGIN_STREAK_MAX);
+    for (let i = 1; i < LOGIN_REWARDS.length; i++) {
+      expect(LOGIN_REWARDS[i].gold).toBeGreaterThan(LOGIN_REWARDS[i - 1].gold);
+      expect(LOGIN_REWARDS[i].exp).toBeGreaterThan(LOGIN_REWARDS[i - 1].exp);
+    }
+    expect(loginRewardFor(0).day).toBe(1);
+    expect(loginRewardFor(99).day).toBe(LOGIN_STREAK_MAX);
+    expect(loginRewardFor(3).gold).toBe(LOGIN_REWARDS[2].gold);
+  });
+
+  it('награда одна в день, пропуск сбрасывает серию', () => {
+    const src = читать('server/src/systems/DailyLogin.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    const migration = читать('database/migrations/094_login_streak.sql');
+    must(/WHERE character_id = \$1 AND last_claim_date < CURRENT_DATE/.test(src), 'нет защиты от второй награды в день');
+    must(/ON CONFLICT \(character_id\) DO NOTHING/.test(src), 'нет защиты от двойной вставки');
+    must(/WHEN last_claim_date = CURRENT_DATE - 1/.test(src), 'серия не продолжается со вчерашнего дня');
+    must(/addGoldReward\(characterId, reward\.gold\)/.test(src), 'золото мимо addGoldReward');
+    must(/addExperience\(characterId, reward\.exp\)/.test(src), 'опыт мимо addExperience');
+    must(/gameRouter\.get\('\/daily-login'/.test(routes), 'нет маршрута входа');
+    must(/gameRouter\.post\('\/daily-login\/claim'/.test(routes), 'нет получения награды');
+    must(/api\.dailyLoginClaim\(characterId\)/.test(panel), 'кнопка входа не подключена');
+    must(/renderLoginStreak\(box, charId\)/.test(panel), 'раздел не вызван в панели задач');
+    must(/dailyLoginClaim: \(characterId: string/.test(apiSrc), 'клиент не зовёт награду входа');
+    must(/CREATE TABLE IF NOT EXISTS login_streaks/.test(migration), 'нет таблицы серий');
   });
 });
 

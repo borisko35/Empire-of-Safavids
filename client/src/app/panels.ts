@@ -2744,6 +2744,8 @@ async function loadTasks(): Promise<void> {
         box.append(заметка);
       }
     } catch { /* наблюдение не обязано доезжать */ }
+    // Ежедневный вход и серия дней (§424)
+    try { await renderLoginStreak(box, charId); } catch { /* вход не обязан доезжать */ }
     // Приглашение друга по промо-коду (§423)
     try { await renderPromo(box, charId); } catch { /* приглашения не обязаны доезжать */ }
     // Наследие героя — последствия сюжета (§422)
@@ -2783,6 +2785,42 @@ async function loadTasks(): Promise<void> {
       box.append(row);
     }
   } catch { box.innerHTML = `<div class="lb-empty">${t('tasks.unavailable')}</div>`; }
+}
+
+// ── Ежедневный вход и серия дней (§424) ────────────────────
+
+async function renderLoginStreak(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.dailyLogin(characterId);
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('login_streak.title');
+  box.append(head);
+
+  const row = document.createElement('div');
+  row.className = 'friend-entry';
+  const info = `${t('login_streak.streak').replace('{n}', String(data.nextStreak)).replace('{max}', String(data.maxStreak))} · ` +
+    `${t('login_streak.today').replace('{gold}', String(data.rewardGold)).replace('{exp}', String(data.rewardExp))}`;
+  row.innerHTML = `<span class="friend-name">${t('login_streak.intro')}</span>` +
+    `<span class="friend-info">${info}</span>`;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'region-travel';
+  btn.textContent = data.canClaim ? t('login_streak.claim') : t('login_streak.claimed');
+  btn.disabled = !data.canClaim;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const r = await api.dailyLoginClaim(characterId);
+      toast(t('login_streak.success').replace('{gold}', String(r.gold)).replace('{exp}', String(r.exp)), 'success');
+      await loadTasks();
+      refreshBars();
+    } catch {
+      toast(t('login_streak.failed'), 'error');
+      await loadTasks().catch(() => {});
+    }
+  };
+  row.append(btn);
+  box.append(row);
 }
 
 // ── Приглашение друга по промо-коду (§423) ─────────────────
