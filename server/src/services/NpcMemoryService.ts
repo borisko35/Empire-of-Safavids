@@ -4,6 +4,8 @@
 // Память НПС: каждый NPC помнит о взаимодействиях с игроком.
 
 import { RedisService } from './RedisService';
+import { CharacterService } from './CharacterService';
+import { NPC_DYNAMIC_PROFILES, getNpcDynamicProfile } from '../data/npcDynamicProfiles';
 
 export interface NpcMemory {
   givenQuests: string[];
@@ -23,6 +25,10 @@ export interface NpcMemory {
   theftsSeen: number;
   lastTheftSeenAt: number;
   firstMeetingPhrases?: string[];
+  /** Сколько подарков NPC получил от игрока (§421) */
+  giftsGiven?: number;
+  /** Когда NPC последний раз получал подарок, мс (§421) */
+  lastGiftAt?: number;
   /** подсказка для LLM — генерируется на лету, не хранится */
   llmHint?: string;
 }
@@ -57,13 +63,19 @@ const DEFAULT_MEMORY: NpcMemory = {
   tone: 'neutral',
   theftsSeen: 0,
   lastTheftSeenAt: 0,
+  giftsGiven: 0,
+  lastGiftAt: 0,
 };
 
 /** Потолок дружбы. Дальше NPC не становится «дружественнее», только тише. */
 const MAX_FRIENDSHIP = 5;
 
+export const NPC_GIFT_COST = 25;
+export const NPC_GIFT_INTERVAL_MS = 20 * 60 * 60 * 1000;
+
 export class NpcMemoryService {
   private redis = RedisService.getInstance();
+  private giftLocks = new Set<string>();
 
   private key(npcId: string, characterId: string): string {
     return `npc:memory:${npcId}:${characterId}`;
@@ -76,9 +88,12 @@ export class NpcMemoryService {
   async getMemory(npcId: string, characterId: string): Promise<NpcMemory> {
     const raw = await this.redis.get(this.key(npcId, characterId));
     let mem: NpcMemory;
-    if (!raw) mem = { ...DEFAULT_MEMORY };
+    // Глубокая копия массивов: иначе push в память одного NPC менял бы
+    // DEFAULT_MEMORY и «наследил» в памяти следующего незнакомца (§421).
+    const empty = (): NpcMemory => ({ ...DEFAULT_MEMORY, givenQuests: [], completedQuests: [], playerNotes: [] });
+    if (!raw) mem = empty();
     else {
-      try { mem = JSON.parse(raw) as NpcMemory; } catch { mem = { ...DEFAULT_MEMORY }; }
+      try { mem = JSON.parse(raw) as NpcMemory; } catch { mem = empty(); }
     }
     // авто-тон по дружбе + LLM-хинт (не персистим, считаем на лету)
     mem.tone = toneByFriendship(mem.friendshipLevel, mem.playerNotes, mem.theftsSeen ?? 0);
@@ -188,7 +203,92 @@ export class NpcMemoryService {
   async updateLastInteraction(npcId: string, characterId: string): Promise<void> {
     const memory = await this.getMemory(npcId, characterId);
     memory.lastInteractionAt = Date.now();
+    // Счётчик взаимодействий раньше был объявлен, но не рос нигде (§421):
+    // по нему нельзя было отличить знакомого NPC от незнакомца.
+    memory.interactionCount = (memory.interactionCount ?? 0) + 1;
     await this.saveMemory(npcId, characterId, memory);
+  }
+
+  /**
+   * Подарок жителю (§421): раз в 20 часов, 25 золота, +1 к дружбе.
+   * Золото списывается до записи подарка: если денег не хватило, память
+   * не меняется. Замок в памяти не даёт двойному клику списать дважды.
+   */
+  async giveGift(
+    npcId: string,
+    characterId: string,
+    cost = NPC_GIFT_COST,
+  ): Promise<
+    | { ok: true; goldSpent: number; friendshipLevel: number; leveledUp: boolean }
+    | { ok: false; code: 'unknown_npc' | 'busy' | 'cooldown' | 'not_enough_gold' }
+  > {
+    if (!getNpcDynamicProfile(npcId)) return { ok: false, code: 'unknown_npc' };
+    const lockKey = `${npcId}:${characterId}`;
+    if (this.giftLocks.has(lockKey)) return { ok: false, code: 'busy' };
+    this.giftLocks.add(lockKey);
+    try {
+      const memory = await this.getMemory(npcId, characterId);
+      const last = memory.lastGiftAt ?? 0;
+      if (last && Date.now() - last < NPC_GIFT_INTERVAL_MS) return { ok: false, code: 'cooldown' };
+      const characters = new CharacterService();
+      try {
+        await characters.spendGold(characterId, cost);
+      } catch {
+        return { ok: false, code: 'not_enough_gold' };
+      }
+      const grown = await this.growFriendship(npcId, characterId, 1);
+      const fresh = await this.getMemory(npcId, characterId);
+      fresh.giftsGiven = (fresh.giftsGiven ?? 0) + 1;
+      fresh.lastGiftAt = Date.now();
+      fresh.playerNotes = [...(fresh.playerNotes ?? []), `Подарок (${cost} золота)`].slice(-20);
+      fresh.tone = toneByFriendship(fresh.friendshipLevel, fresh.playerNotes, fresh.theftsSeen ?? 0);
+      await this.saveMemory(npcId, characterId, fresh);
+      return { ok: true, goldSpent: cost, friendshipLevel: grown.level, leveledUp: grown.leveledUp };
+    } finally {
+      this.giftLocks.delete(lockKey);
+    }
+  }
+
+  /** Все жители, с которыми у игрока уже есть общая память (§421). */
+  async relationships(characterId: string): Promise<{
+    npcId: string;
+    nameRu: string;
+    role: string;
+    region: string;
+    friendshipLevel: number;
+    tone: NpcMemory['tone'];
+    completedQuests: number;
+    theftsSeen: number;
+    giftsGiven: number;
+    lastGiftAt: number;
+    canGift: boolean;
+    giftCost: number;
+  }[]> {
+    const result = [];
+    for (const profile of NPC_DYNAMIC_PROFILES) {
+      const mem = await this.getMemory(profile.npcId, characterId);
+      const known = (mem.interactionCount ?? 0) > 0 || (mem.lastInteractionAt ?? 0) > 0
+        || mem.friendshipLevel > 0 || mem.completedQuests.length > 0
+        || (mem.giftsGiven ?? 0) > 0 || (mem.theftsSeen ?? 0) > 0;
+      if (!known) continue;
+      const lastGiftAt = mem.lastGiftAt ?? 0;
+      result.push({
+        npcId: profile.npcId,
+        nameRu: profile.nameRu,
+        role: profile.role,
+        region: profile.region,
+        friendshipLevel: mem.friendshipLevel,
+        tone: mem.tone,
+        completedQuests: mem.completedQuests.length,
+        theftsSeen: mem.theftsSeen ?? 0,
+        giftsGiven: mem.giftsGiven ?? 0,
+        lastGiftAt,
+        canGift: !lastGiftAt || Date.now() - lastGiftAt >= NPC_GIFT_INTERVAL_MS,
+        giftCost: NPC_GIFT_COST,
+      });
+    }
+    result.sort((a, b) => b.friendshipLevel - a.friendshipLevel || b.lastGiftAt - a.lastGiftAt);
+    return result;
   }
 
   async getChatCount(npcId: string, characterId: string): Promise<number> {
@@ -201,3 +301,5 @@ export class NpcMemoryService {
     await this.redis.del(this.chatKey(npcId, characterId));
   }
 }
+
+export const памятьNPC = new NpcMemoryService();

@@ -2744,6 +2744,8 @@ async function loadTasks(): Promise<void> {
         box.append(заметка);
       }
     } catch { /* наблюдение не обязано доезжать */ }
+    // Память и дружба с жителями (§421)
+    try { await renderNpcRelations(box, charId); } catch { /* память NPC не обязана доезжать */ }
     // Кинематографические приключения (§420)
     try { await renderAdventures(box, charId); } catch { /* приключения не обязаны доезжать */ }
     // «Живая история Сефевидов» (§417)
@@ -2777,6 +2779,62 @@ async function loadTasks(): Promise<void> {
       box.append(row);
     }
   } catch { box.innerHTML = `<div class="lb-empty">${t('tasks.unavailable')}</div>`; }
+}
+
+// ── Память и дружба с жителями (§421) ──────────────────────
+
+async function renderNpcRelations(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.npcRelationships(characterId);
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('npc_memory.title');
+  box.append(head);
+
+  const intro = document.createElement('div');
+  intro.className = 'lb-empty';
+  intro.textContent = t('npc_memory.intro');
+  box.append(intro);
+
+  if (!data.relationships.length) {
+    const empty = document.createElement('div');
+    empty.className = 'lb-empty';
+    empty.textContent = t('npc_memory.empty');
+    box.append(empty);
+    return;
+  }
+
+  for (const r of data.relationships) {
+    const row = document.createElement('div');
+    row.className = 'friend-entry';
+    const toneIcon = r.tone === 'friendly' ? '😊' : r.tone === 'hostile' ? '😠' : '😐';
+    const details = `${t('npc_memory.level').replace('{lvl}', String(r.friendshipLevel))} · ` +
+      `${t('npc_memory.quests')}: ${r.completedQuests} · ${t('npc_memory.gifts')}: ${r.giftsGiven}` +
+      (r.theftsSeen > 0 ? ` · ${t('npc_memory.grudge')}` : '');
+    row.innerHTML = `<span class="friend-name">${toneIcon} ${r.nameRu}</span>` +
+      `<span class="friend-info">${details}</span>`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'region-travel';
+    btn.textContent = r.canGift
+      ? t('npc_memory.gift').replace('{cost}', String(r.giftCost))
+      : t('npc_memory.cooldown');
+    btn.disabled = !r.canGift;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const res = await api.npcGift(characterId, r.npcId);
+        toast(t('npc_memory.gift_done').replace('{lvl}', String(res.friendshipLevel)), 'success');
+        await loadTasks();
+        refreshBars();
+      } catch (e) {
+        const code = (e as { code?: string })?.code;
+        toast(code === 'not_enough_gold' ? t('npc_memory.no_gold') : t('npc_memory.failed'), 'error');
+        await loadTasks().catch(() => {});
+      }
+    };
+    row.append(btn);
+    box.append(row);
+  }
 }
 
 // ── Кинематографические приключения (§420) ──────────────────

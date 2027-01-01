@@ -630,6 +630,21 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  npcRelationships: (characterId: string) =>
+    req<{
+      relationships: {
+        npcId: string; nameRu: string; role: string; region: string;
+        friendshipLevel: number; tone: 'neutral' | 'friendly' | 'hostile';
+        completedQuests: number; theftsSeen: number; giftsGiven: number;
+        lastGiftAt: number; canGift: boolean; giftCost: number;
+      }[];
+    }>(`/api/game/npc/relationships?characterId=${encodeURIComponent(characterId)}`),
+
+  npcGift: (characterId: string, npcId: string) =>
+    req<{ success: boolean; goldSpent: number; friendshipLevel: number; leveledUp: boolean }>('/api/game/npc/gift', {
+      method: 'POST', body: JSON.stringify({ characterId, npcId }),
+    }),
+
   adventures: (characterId: string) =>
     req<{
       adventures: {

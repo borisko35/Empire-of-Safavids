@@ -1472,6 +1472,20 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "npc_memory": {
+    "title": "Sakinlərin yaddaşı və dostluğu",
+    "intro": "İmperiya sakinləri əməllərini, hədiyyələrini və inciklərini xatırlayır. Dostluq tapşırıq və hədiyyələrdən artır.",
+    "empty": "Sən hələ heç bir sakinlə tanış olmamısan",
+    "level": "Dostluq {lvl}/5",
+    "quests": "Tapşırıqlar",
+    "gifts": "Hədiyyələr",
+    "grudge": "incikliyi xatırlayır",
+    "gift": "{cost} qızıl hədiyyə et",
+    "gift_done": "Dostluq artdı: {lvl}/5",
+    "cooldown": "Hədiyyə artıq verilib",
+    "no_gold": "Qızıl çatmır",
+    "failed": "Hədiyyə vermək alınmadı"
+  },
   "adventures": {
     "title": "Kinematik macəralar",
     "intro": "İmperiyanın qısa hekayə səhnələri. Səhnəyə bax və ilk tamamlama üçün mükafat qazan.",

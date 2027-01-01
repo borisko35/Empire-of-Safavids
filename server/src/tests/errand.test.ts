@@ -31,6 +31,8 @@ import { HISTORICAL_EVENTS } from '../data/historicalEvents';
 import { FACTIONS } from '../services/ReputationService';
 import { ARCHERY_TARGET_ID, ARCHERY_TARGETS, ARCHERY_MIN_RANGE, archeryTargetPositions, archeryCenter, ARCHERY_ID } from '../systems/ArcheryContest';
 import { ADVENTURES } from '../data/adventures';
+import { NPC_GIFT_COST, NPC_GIFT_INTERVAL_MS } from '../services/NpcMemoryService';
+import { NPC_DYNAMIC_PROFILES } from '../data/npcDynamicProfiles';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -165,6 +167,33 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Память и дружба с жителями (§421)', () => {
+  it('у жителей есть профили, подарок стоит золото и имеет срок', () => {
+    expect(NPC_DYNAMIC_PROFILES.length).toBeGreaterThanOrEqual(20);
+    expect(NPC_GIFT_COST).toBeGreaterThan(0);
+    expect(NPC_GIFT_INTERVAL_MS).toBeGreaterThanOrEqual(20 * 60 * 60 * 1000);
+    const ids = new Set(NPC_DYNAMIC_PROFILES.map((p) => p.npcId));
+    expect(ids.size).toBe(NPC_DYNAMIC_PROFILES.length);
+  });
+
+  it('подарок списывает золото через spendGold, память не общая между NPC', () => {
+    const src = читать('server/src/services/NpcMemoryService.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    must(/characters\.spendGold\(characterId, cost\)/.test(src), 'подарок не списывает золото');
+    must(/Date\.now\(\) - last < NPC_GIFT_INTERVAL_MS/.test(src), 'нет паузы между подарками');
+    must(/growFriendship\(npcId, characterId, 1\)/.test(src), 'подарок не растит дружбу');
+    must(/givenQuests: \[\], completedQuests: \[\], playerNotes: \[\]/.test(src), 'память NPC делит массивы с DEFAULT_MEMORY');
+    must(/interactionCount = \(memory\.interactionCount \?\? 0\) \+ 1/.test(src), 'счётчик взаимодействий не растёт');
+    must(/gameRouter\.get\('\/npc\/relationships'/.test(routes), 'нет списка отношений');
+    must(/gameRouter\.post\('\/npc\/gift'/.test(routes), 'нет маршрута подарка');
+    must(/api\.npcGift\(characterId, r\.npcId\)/.test(panel), 'кнопка подарка не подключена');
+    must(/renderNpcRelations\(box, charId\)/.test(panel), 'раздел не вызван в панели задач');
+    must(/npcGift: \(characterId: string/.test(apiSrc), 'клиент не зовёт подарок');
   });
 });
 

@@ -1472,6 +1472,20 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "npc_memory": {
+    "title": "Memory and Friendship of Locals",
+    "intro": "The people of the empire remember your deeds, gifts and grudges. Friendship grows from quests and gifts.",
+    "empty": "You have not met any local yet",
+    "level": "Friendship {lvl}/5",
+    "quests": "Quests",
+    "gifts": "Gifts",
+    "grudge": "remembers a grudge",
+    "gift": "Give {cost} gold",
+    "gift_done": "Friendship grew: {lvl}/5",
+    "cooldown": "Gift already given",
+    "no_gold": "Not enough gold",
+    "failed": "Could not give the gift"
+  },
   "adventures": {
     "title": "Cinematic Adventures",
     "intro": "Short story scenes of the empire. Watch a scene and earn a reward for the first completion.",
