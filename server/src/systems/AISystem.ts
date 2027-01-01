@@ -79,6 +79,40 @@ export interface AIAction {
  */
 export const NPC_HUNT_RANGE_MULTIPLIER = 2;
 
+/**
+ * Радиус, в котором стая слышит бой товарища (§404, групповые атаки).
+ *
+ * 15 — меньше типичного aggroRange (18–24) у хищников: союзник включается,
+ * когда бой идёт рядом, а не тогда, когда игрок подошёл к их территории.
+ * Считается от позиции УДАРЕННОГО монстра, не игрока: игрок может бить
+ * издалека, и стая должна реагировать на удар по соседу, а не знать,
+ * откуда пришёл снаряд.
+ */
+export const PACK_AGGRO_RADIUS = 15;
+
+/**
+ * Доля угрозы, которую получает союзник при включении в бой.
+ *
+ * Половина: у каждого своё отношение к игроку (свой набранный урон),
+ * чужая ненависть — только повод начать. Ровно половина и никогда больше —
+ * иначе каждый удар по одному монстру раздувал бы угрозу всей стаи
+ * пропорционально числу соседей.
+ */
+export const PACK_THREAT_SHARE = 0.5;
+
+/**
+ * Скорость затухания угрозы вне поля зрения, за тик (§404).
+ *
+ * 0.7 за тик (2 с): игрок, убежавший и переставший бить, забывается
+ * примерно за 20–30 секунд. В поле зрения ненависть НЕ тает — иначе
+ * перестановка целей в пати превратилась бы в амнезию, а танк, чей урон
+ * опережает затухание, оставался бы целью.
+ */
+export const THREAT_DECAY_PER_TICK = 0.7;
+
+/** Ниже этой угрозы игрок считается забытым совсем (вместе с нулевой). */
+export const THREAT_FORGET = 1;
+
 export class AISystem {
   private contexts = new Map<string, AIContext>();
 
@@ -124,7 +158,7 @@ export class AISystem {
   }
 
   // ============================================================
-  // Главный тик ИИ (200мс)
+  // Главный тик ИИ (раз в 2 секунды — AI_TICK_EVERY в GameLoop)
   // ============================================================
   /**
    * Погода передаётся вызывающим (GameLoop), а не читается сама: у этого
@@ -156,6 +190,27 @@ export class AISystem {
       }
     }
 
+    // Деградация угрозы (§404): ненависть тает, пока игрок вне поля зрения.
+    // В поле зрения — не тает, иначе приоритеты цели в пати превратились бы
+    // в амнезию. Вне поля — убывает и ниже порога стирается совсем: раньше
+    // аггро помнилось вечно (до явной смерти/выхода игрока), и монстр
+    // «преследовал» убежавшего игрока до снятия по лешу с спавна.
+    // Пока игрок бьёт — addThreat пополняет быстрее, чем тает; убежал и
+    // перестал бить — отвязался.
+    if (ctx.aggroTable.size > 0) {
+      for (const [id, threat] of [...ctx.aggroTable]) {
+        const p = nearbyPlayers.find(x => x.id === id);
+        // Та же мера поля зрения, что при наполнении аггро ниже, включая
+        // множитель враждебной кармы: правило «замечаю» одно.
+        const дальность = ctx.definition.aggroRange
+          * (p?.npcHostile ? NPC_HUNT_RANGE_MULTIPLIER : 1);
+        if (p && this.distance(ctx.position, p.position) <= дальность) continue;
+        const остаток = threat * THREAT_DECAY_PER_TICK;
+        if (остаток < THREAT_FORGET) ctx.aggroTable.delete(id);
+        else ctx.aggroTable.set(id, остаток);
+      }
+    }
+
     // Обновляем аггро по ближайшим игрокам
     for (const player of nearbyPlayers) {
       if (aquatic && (!isDeepWater(player.position.x, player.position.z) || player.inBoat)) continue;
@@ -172,6 +227,11 @@ export class AISystem {
     // Смена состояния
     const newState = this.evaluateState(ctx, hpPercent, nearbyPlayers, now, погода);
     if (newState !== ctx.state) {
+      // Зов помощи (§404): раньше состояние уходило клиенту одной анимацией
+      // и ничем не было — соседи не включались, помощь звалось в пустоту.
+      // Теперь при вхождении в состояние союзники получают угрозу на цель
+      // зовущего и идут в бой.
+      if (newState === 'call_help') this.позватьСоюзников(ctx);
       ctx.state = newState;
       ctx.lastStateChange = now;
     }
@@ -260,9 +320,17 @@ export class AISystem {
     const distFromSpawn = this.distance(ctx.position, ctx.spawnPoint);
     if (distFromSpawn > ctx.definition.aggroRange * 2) {
       ctx.targetId = null;
+      ctx.targetPosition = null;
       ctx.aggroTable.clear();
       return 'patrol';
     }
+
+    // Сюда доходим только БЕЗ цели: аггро-блок выше вернул бы бой.
+    // Чистка нужна на деградации угрозы (§404): стёртая угроза оставляла
+    // бы протухшее targetPosition, и патрулирующий монстр смотрел бы на
+    // уже забытого игрока — а facingOf выводит из этого и спину (§355).
+    ctx.targetId = null;
+    ctx.targetPosition = null;
 
     return ctx.patrolPoints.length > 0 ? 'patrol' : 'idle';
   }
@@ -452,6 +520,61 @@ export class AISystem {
     if (!ctx) return;
     const current = ctx.aggroTable.get(characterId) ?? 0;
     ctx.aggroTable.set(characterId, current + amount);
+    // Реакция на урон — групповая (§404): удар по одному будит стаю рядом.
+    // Одна точка для всей угрозы: takeDamage и любой внешний вызов идут
+    // через неё, и правило не разъедется по местам.
+    this.поделитьсяУгрозой(ctx, characterId, amount);
+  }
+
+  /**
+   * Стая включается в бой (§404, групповые атаки).
+   *
+   * Правило союзничества: свой вид всегда; чужая фракция — только если она
+   * не «нейтральная». Нейтралью (животные) разные виды не дружат: волк не
+   * должен вступаться за оленя, который первый получил по морде. Ватага
+   * разбойников (faction: bandit) и комната данжа одной фракции — вступаются.
+   *
+   * Одноходовая передача: угроза копируется СОСЕДУ напрямую, а не через
+   * его addThreat — иначе удар по одному раскалывал бы аггро по цепочке
+   * через всю карту, и стая превращалась бы в одну общую голову.
+   */
+  private поделитьсяУгрозой(жертва: AIContext, characterId: string, угроза: number): void {
+    if (!characterId || !(угроза > 0)) return;
+    for (const сосед of this.contexts.values()) {
+      if (!this.союзник(сосед, жертва)) continue;
+      // Уже знает — не раздуваем: повторные удары по одному монстру не
+      // должны копить угрозу соседу пропорционально числу попаданий.
+      if (сосед.aggroTable.has(characterId)) continue;
+      сосед.aggroTable.set(characterId, угроза * PACK_THREAT_SHARE);
+    }
+  }
+
+  /** Сосед слышит бой: см. правило в поделитьсяУгрозой. */
+  private союзник(сосед: AIContext, жертва: AIContext): boolean {
+    if (сосед === жертва || сосед.state === 'dead') return false;
+    // Чужой шард/подземелье — не союзник: инстансы одного вида живут в
+    // разных мирах, и радиус их всё равно не свяжет.
+    if (сосед.shardId !== жертва.shardId) return false;
+    if (this.distance(сосед.position, жертва.position) > PACK_AGGRO_RADIUS) return false;
+    if (сосед.definition.id === жертва.definition.id) return true;
+    const фракция = жертва.definition.faction;
+    return фракция !== 'neutral' && сосед.definition.faction === фракция;
+  }
+
+  /**
+   * Зов помощи: соседи получают угрозу на цель зовущего (§404).
+   *
+   * Раньше состояние уходило клиенту анимацией и никого не звало. База
+   * Math.max(угроза, 1) нужна на случай, когда зовущий подобран аггро по
+   * близости и его собственная угроза нулевая: союзник идёт на игрока,
+   * а не получает ноль и не считается «тоже аггро» без аггро.
+   */
+  private позватьСоюзников(ctx: AIContext): void {
+    const top = this.getTopThreatTarget(ctx);
+    const враг = top || ctx.targetId;
+    if (!враг) return;
+    const угроза = top ? (ctx.aggroTable.get(top) ?? 0) : 0;
+    this.поделитьсяУгрозой(ctx, враг, Math.max(угроза, THREAT_FORGET));
   }
 
   /**
