@@ -630,6 +630,17 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  referral: (characterId: string) =>
+    req<{
+      code: string; invitedCount: number; redeemed: boolean; newcomerMaxLevel: number;
+      inviterGold: number; inviterExp: number; redeemerGold: number; redeemerExp: number;
+    }>(`/api/game/referral?characterId=${encodeURIComponent(characterId)}`),
+
+  referralRedeem: (characterId: string, code: string) =>
+    req<{ success: boolean; inviterGold: number; inviterExp: number; redeemerGold: number; redeemerExp: number }>('/api/game/referral/redeem', {
+      method: 'POST', body: JSON.stringify({ characterId, code }),
+    }),
+
   legacy: (characterId: string) =>
     req<{
       consequences: { id: string; kind: 'chapter' | 'history'; title: string; titleRu: string; titleAz?: string; detail?: string; detailRu?: string; detailAz?: string }[];

@@ -34,6 +34,7 @@ import { ADVENTURES } from '../data/adventures';
 import { NPC_GIFT_COST, NPC_GIFT_INTERVAL_MS } from '../services/NpcMemoryService';
 import { NPC_DYNAMIC_PROFILES } from '../data/npcDynamicProfiles';
 import { LEGACY_TITLE_RU, LEGACY_GOLD, LEGACY_EXP, LEGACY_REQUIRED_CONSEQUENCES } from '../systems/StoryLegacy';
+import { promoCodeFor, normalizePromoCode, PROMO_NEWCOMER_MAX_LEVEL, PROMO_INVITER_GOLD, PROMO_REDEEMER_GOLD } from '../systems/PromoReferrals';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -168,6 +169,40 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Приглашение друга по промо-коду (§423)', () => {
+  it('код строится из id персонажа и разбирается обратно', () => {
+    const id = '12345678-90ab-cdef-1111-222233334444';
+    const code = promoCodeFor(id);
+    expect(code).toBe('EOS-1234567890AB');
+    expect(normalizePromoCode(code)).toBe('1234567890AB');
+    expect(normalizePromoCode('eos 1234-5678 90ab')).toBe('1234567890AB');
+    expect(normalizePromoCode('zzz')).toHaveLength(0);
+    expect(PROMO_NEWCOMER_MAX_LEVEL).toBeGreaterThanOrEqual(1);
+    expect(PROMO_INVITER_GOLD).toBeGreaterThan(0);
+    expect(PROMO_REDEEMER_GOLD).toBeGreaterThan(0);
+  });
+
+  it('код нельзя применить дважды, себе и после новичкового уровня', () => {
+    const src = читать('server/src/systems/PromoReferrals.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    const migration = читать('database/migrations/093_promo_referrals.sql');
+    must(/ON CONFLICT \(redeemer_id\) DO NOTHING/.test(src), 'нет защиты от повторного применения');
+    must(/character\.level > PROMO_NEWCOMER_MAX_LEVEL/.test(src), 'нет ограничения по уровню новичка');
+    must(/inviter\.id === characterId \|\| inviter\.user_id === character\.userId/.test(src), 'можно пригласить самого себя');
+    must(/addGoldReward\(characterId, PROMO_REDEEMER_GOLD\)/.test(src), 'награда приглашённому мимо addGoldReward');
+    must(/addGoldReward\(inviter\.id, PROMO_INVITER_GOLD\)/.test(src), 'награда пригласившему мимо addGoldReward');
+    must(/DELETE FROM promo_redemptions/.test(src), 'сбой награды не откатывает запись');
+    must(/gameRouter\.get\('\/referral'/.test(routes), 'нет маршрута кода');
+    must(/gameRouter\.post\('\/referral\/redeem'/.test(routes), 'нет применения кода');
+    must(/api\.referralRedeem\(characterId, value\)/.test(panel), 'кнопка применения не подключена');
+    must(/renderPromo\(box, charId\)/.test(panel), 'раздел не вызван в панели задач');
+    must(/referralRedeem: \(characterId: string/.test(apiSrc), 'клиент не зовёт применение кода');
+    must(/CREATE TABLE IF NOT EXISTS promo_redemptions/.test(migration), 'нет таблицы применений');
   });
 });
 

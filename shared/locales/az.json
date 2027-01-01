@@ -1472,6 +1472,20 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "promo": {
+    "title": "Dostu dəvət et",
+    "intro": "Kodu yeni oyunçu ilə paylaş. Dostun qızıl və təcrübə alır, sən isə dəvət üçün mükafat.",
+    "your_code": "Sənin kodun",
+    "invited": "Dəvət edilib",
+    "rewards": "hər dost üçün: {gold} qızıl · {exp} təcrübə",
+    "placeholder": "Dostun kodunu daxil et",
+    "redeem": "Kodu tətbiq et",
+    "redeemed": "Dost kodu artıq tətbiq edilib",
+    "success": "Kod qəbul edildi: +{gold} qızıl · +{exp} təcrübə",
+    "already": "Sən artıq kod tətbiq etmisən",
+    "too_late": "Kod yalnız {level} səviyyəsinə qədər əlçatandır",
+    "invalid": "Dəvət kodu yanlışdır"
+  },
   "legacy": {
     "title": "Qəhrəmanın irsi",
     "intro": "Qərarların və keçdiyin fəsillər imperiyada iz qoyur.",

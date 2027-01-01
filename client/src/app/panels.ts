@@ -2744,6 +2744,8 @@ async function loadTasks(): Promise<void> {
         box.append(заметка);
       }
     } catch { /* наблюдение не обязано доезжать */ }
+    // Приглашение друга по промо-коду (§423)
+    try { await renderPromo(box, charId); } catch { /* приглашения не обязаны доезжать */ }
     // Наследие героя — последствия сюжета (§422)
     try { await renderLegacy(box, charId); } catch { /* наследие не обязано доезжать */ }
     // Память и дружба с жителями (§421)
@@ -2781,6 +2783,67 @@ async function loadTasks(): Promise<void> {
       box.append(row);
     }
   } catch { box.innerHTML = `<div class="lb-empty">${t('tasks.unavailable')}</div>`; }
+}
+
+// ── Приглашение друга по промо-коду (§423) ─────────────────
+
+async function renderPromo(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.referral(characterId);
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('promo.title');
+  box.append(head);
+
+  const intro = document.createElement('div');
+  intro.className = 'lb-empty';
+  intro.textContent = t('promo.intro');
+  box.append(intro);
+
+  const codeRow = document.createElement('div');
+  codeRow.className = 'friend-entry';
+  codeRow.innerHTML = `<span class="friend-name">${t('promo.your_code')}: <b>${data.code}</b></span>` +
+    `<span class="friend-info">${t('promo.invited')}: ${data.invitedCount} · ${t('promo.rewards')
+      .replace('{gold}', String(data.inviterGold)).replace('{exp}', String(data.inviterExp))}</span>`;
+  box.append(codeRow);
+
+  const row = document.createElement('div');
+  row.className = 'friend-entry';
+  if (data.redeemed) {
+    row.innerHTML = `<span class="friend-info">${t('promo.redeemed')}</span>`;
+    box.append(row);
+    return;
+  }
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'chat-input';
+  input.placeholder = t('promo.placeholder');
+  input.maxLength = 24;
+  input.style.cssText = 'flex:1;min-width:120px;padding:8px 10px;background:rgba(0,0,0,.35);color:var(--cream);border:1px solid rgba(212,175,55,.35);border-radius:8px';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'region-travel';
+  btn.textContent = t('promo.redeem');
+  btn.onclick = async () => {
+    const value = input.value.trim();
+    if (!value) return;
+    btn.disabled = true;
+    try {
+      await api.referralRedeem(characterId, value);
+      toast(t('promo.success')
+        .replace('{gold}', String(data.redeemerGold))
+        .replace('{exp}', String(data.redeemerExp)), 'success');
+      await loadTasks();
+      refreshBars();
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      if (code === 'already_redeemed') toast(t('promo.already'), 'info');
+      else if (code === 'too_late') toast(t('promo.too_late').replace('{level}', String(data.newcomerMaxLevel)), 'info');
+      else toast(t('promo.invalid'), 'error');
+      btn.disabled = false;
+    }
+  };
+  row.append(input, btn);
+  box.append(row);
 }
 
 // ── Наследие героя — последствия сюжета (§422) ─────────────

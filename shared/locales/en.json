@@ -1472,6 +1472,20 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "promo": {
+    "title": "Invite a Friend",
+    "intro": "Share your code with a new player. Your friend gets gold and exp, and you get a reward for the invite.",
+    "your_code": "Your code",
+    "invited": "Invited",
+    "rewards": "per friend: {gold} gold · {exp} exp",
+    "placeholder": "Enter friend code",
+    "redeem": "Redeem code",
+    "redeemed": "A friend code was already redeemed",
+    "success": "Code accepted: +{gold} gold · +{exp} exp",
+    "already": "You already redeemed a code",
+    "too_late": "Code is available only up to level {level}",
+    "invalid": "Invalid invite code"
+  },
   "legacy": {
     "title": "Hero Legacy",
     "intro": "Your choices and completed chapters leave a mark on the empire.",
