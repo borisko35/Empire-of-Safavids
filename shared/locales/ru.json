@@ -1433,7 +1433,9 @@
     "new_best": "Новый рекорд!",
     "reward_ready": "Награда за финиш",
     "no_reward": "Награда за эту трассу уже получена",
-    "reward": "Награда: {gold} золота · {exp} опыта"
+    "reward": "Награда: {gold} золота · {exp} опыта",
+    "festival_exp": "+{pct}% к опыту",
+    "festival_gold": "+{pct}% к золоту"
   },
   "craft": {
     "blacksmithing": "Кузнечное дело",

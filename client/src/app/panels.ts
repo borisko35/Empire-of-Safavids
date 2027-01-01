@@ -2786,8 +2786,16 @@ async function renderTournaments(box: HTMLElement, characterId: string): Promise
   const fest = document.createElement('div');
   fest.className = 'lb-empty';
   if (data.festival) {
-    fest.textContent = `${t('tournament.festival')}: ${data.festival.nameRu}` +
-      (data.festival.active.length ? ` (${data.festival.active.join(', ')})` : '');
+    const en = document.documentElement.lang === 'en';
+    const бонусы: string[] = [];
+    if (data.festival.expMultiplier > 1) {
+      бонусы.push(t('tournament.festival_exp').replace('{pct}', String(Math.round((data.festival.expMultiplier - 1) * 100))));
+    }
+    if (data.festival.goldMultiplier > 1) {
+      бонусы.push(t('tournament.festival_gold').replace('{pct}', String(Math.round((data.festival.goldMultiplier - 1) * 100))));
+    }
+    fest.textContent = `${t('tournament.festival')}: ${en ? data.festival.name : data.festival.nameRu}` +
+      (бонусы.length ? ` (${бонусы.join(', ')})` : '');
   } else {
     fest.textContent = t('tournament.no_festival');
   }
@@ -2802,8 +2810,7 @@ async function renderTournaments(box: HTMLElement, characterId: string): Promise
       `<span class="friend-info">${t('tournament.checkpoint').replace('{n}', String(data.active.checkpoint + 1)).replace('{m}', String(data.active.total))} · ${left}s</span>` +
       `<span class="lb-value">${t('tournament.next_point').replace('{x}', String(Math.round(data.active.next.x))).replace('{z}', String(Math.round(data.active.next.z)))}</span>`;
     box.append(row);
-    const timer = window.setTimeout(() => { if (box.isConnected) void loadTasks(); }, 1500);
-    window.addEventListener('beforeunload', () => window.clearTimeout(timer), { once: true });
+    window.setTimeout(() => { if (box.isConnected) void loadTasks(); }, 1500);
   }
 
   if (data.result) {
@@ -2821,7 +2828,7 @@ async function renderTournaments(box: HTMLElement, characterId: string): Promise
     const name = document.documentElement.lang === 'en' ? race.name : race.nameRu;
     const best = race.bestMs === null ? t('tournament.no_best') : t('tournament.best').replace('{ms}', formatRaceTime(race.bestMs));
     row.innerHTML = `<span class="friend-name">${name}</span>` +
-      `<span class="friend-info">${best} · ${t('tournament.reward').replace('{gold}', String(race.rewardGold)).replace('{exp}', String(race.rewardExp))}</span>`;
+      `<span class="friend-info">${t(`regions.${race.region}`)} · ${best} · ${t('tournament.reward').replace('{gold}', String(race.rewardGold)).replace('{exp}', String(race.rewardExp))}</span>`;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'region-travel';

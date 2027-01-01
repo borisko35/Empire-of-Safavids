@@ -169,6 +169,9 @@ describe('Репутация: переводы', () => {
       .toEqual({ постов: 3, города: 4 });
     expect(politics).toMatch(/addGoldReward\(characterId, def\.salaryGold\)/);
     expect(politics).toMatch(/addExperience\(characterId, def\.salaryExp\)/);
+    // Смена должности не сбрасывает срок жалованья, иначе перестановками
+    // можно было бы получать жалованье без 20-часовой паузы.
+    expect(politics).not.toMatch(/last_salary_at\s*=\s*NULL/);
     expect(migration).toMatch(/CREATE TABLE IF NOT EXISTS character_politics/);
     expect(gameRoutes).toMatch(/gameRouter\.get\('\/politics'/);
     expect(gameRoutes).toMatch(/gameRouter\.post\('\/politics\/appoint'/);

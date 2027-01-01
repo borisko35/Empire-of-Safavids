@@ -619,7 +619,7 @@ export const api = {
       races: { id: string; name: string; nameRu: string; region: string; timeLimitMs: number; rewardGold: number; rewardExp: number; bestMs: number | null; checkpoints: { x: number; z: number }[] }[];
       active: { raceId: string; next: { x: number; z: number }; checkpoint: number; total: number; endsAt: number } | null;
       result: { raceId: string; ms: number; newBest: boolean; rewarded: boolean } | null;
-      festival: { name: string; nameRu: string; active: string[] } | null;
+      festival: { name: string; nameRu: string; expMultiplier: number; goldMultiplier: number; active: string[] } | null;
     }>(`/api/game/tournament?characterId=${encodeURIComponent(characterId)}`),
 
   tournamentStart: (characterId: string, raceId: string) =>

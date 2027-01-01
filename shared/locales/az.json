@@ -1433,7 +1433,9 @@
     "new_best": "Yeni rekord!",
     "reward_ready": "Finiş mükafatı",
     "no_reward": "Bu marşrutun mükafatı artıq alınıb",
-    "reward": "Mükafat: {gold} qızıl · {exp} təcrübə"
+    "reward": "Mükafat: {gold} qızıl · {exp} təcrübə",
+    "festival_exp": "+{pct}% təcrübə",
+    "festival_gold": "+{pct}% qızıl"
   },
   "craft": {
     "blacksmithing": "Dəmirçılıq",

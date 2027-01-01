@@ -1433,7 +1433,9 @@
     "new_best": "New record!",
     "reward_ready": "Finish reward",
     "no_reward": "This route reward is already collected",
-    "reward": "Reward: {gold} gold · {exp} exp"
+    "reward": "Reward: {gold} gold · {exp} exp",
+    "festival_exp": "+{pct}% exp",
+    "festival_gold": "+{pct}% gold"
   },
   "craft": {
     "blacksmithing": "Blacksmithing",

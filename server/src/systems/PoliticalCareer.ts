@@ -127,7 +127,7 @@ export class PoliticalCareer {
        VALUES ($1, $2, $3, NOW(), NULL)
        ON CONFLICT (character_id) DO UPDATE
        SET post = EXCLUDED.post, city = EXCLUDED.city,
-           appointed_at = NOW(), last_salary_at = NULL`,
+           appointed_at = NOW()`,
       [characterId, def.id, cityValue],
     );
     const title = def.needsCity ? `${def.titleRu}: ${cityValue}` : def.titleRu;
