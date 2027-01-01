@@ -13,6 +13,7 @@ import { onTutorialAction } from './tutorial';
 // Начало захода абордажа (§191): сокет живёт в net, панель зовёт его оттуда.
 import { начатьАбордаж } from './world';
 import { onSearching as onPvpSearching, onPvpHide } from './pvp';
+import { playCutscene } from './cutscene';
 import { loadMediaPanel } from './media';
 // Панель гильдии вынесена в отдельный файл: в panels.ts она занимала сорок
 // строк, умела три вещи из десяти и не позволяла вступить в чужую гильдию
@@ -2743,6 +2744,8 @@ async function loadTasks(): Promise<void> {
         box.append(заметка);
       }
     } catch { /* наблюдение не обязано доезжать */ }
+    // Кинематографические приключения (§420)
+    try { await renderAdventures(box, charId); } catch { /* приключения не обязаны доезжать */ }
     // «Живая история Сефевидов» (§417)
     try { await renderHistory(box, charId); } catch { /* история не обязана доезжать */ }
     // «7 дней героя Империи» (§415)
@@ -2774,6 +2777,66 @@ async function loadTasks(): Promise<void> {
       box.append(row);
     }
   } catch { box.innerHTML = `<div class="lb-empty">${t('tasks.unavailable')}</div>`; }
+}
+
+// ── Кинематографические приключения (§420) ──────────────────
+
+async function renderAdventures(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.adventures(characterId);
+  const lang = document.documentElement.lang;
+  const pick = (ru: string, en: string, az: string): string => lang === 'ru' ? ru : lang === 'az' ? az : en;
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('adventures.title');
+  box.append(head);
+
+  const intro = document.createElement('div');
+  intro.className = 'lb-empty';
+  intro.textContent = t('adventures.intro');
+  box.append(intro);
+
+  for (const a of data.adventures) {
+    const row = document.createElement('div');
+    row.className = 'friend-entry';
+    if (a.completed) row.style.borderLeft = '2px solid #4AA86A';
+    const title = pick(a.titleRu, a.title, a.titleAz);
+    const desc = pick(a.descRu, a.desc, a.descAz);
+    const info = `${desc} · ${t('adventures.reward').replace('{gold}', String(a.rewardGold)).replace('{exp}', String(a.rewardExp))}` +
+      (a.eligible ? '' : ` · ${t('adventures.need_level').replace('{level}', String(a.minLevel))}`);
+    row.innerHTML = `<span class="friend-name">${title}</span>` +
+      `<span class="friend-info">${info}</span>` +
+      (a.completed ? `<span class="lb-value">✓</span>` : '');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'region-travel';
+    btn.textContent = a.completed ? t('adventures.rewatch') : t('adventures.watch');
+    btn.disabled = !a.eligible;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const { cutscene } = await api.adventureScene(characterId, a.id);
+        playCutscene(cutscene, () => {
+          void (async () => {
+            try {
+              const r = await api.adventureComplete(characterId, a.id);
+              if (r.rewarded) {
+                toast(t('adventures.rewarded')
+                  .replace('{gold}', String(r.gold ?? a.rewardGold))
+                  .replace('{exp}', String(r.exp ?? a.rewardExp)), 'success');
+              }
+            } catch { /* награда не критична для просмотра */ }
+            await loadTasks();
+            refreshBars();
+          })();
+        });
+      } catch {
+        toast(t('adventures.locked'), 'error');
+        btn.disabled = false;
+      }
+    };
+    row.append(btn);
+    box.append(row);
+  }
 }
 
 // ── «Живая история Сефевидов» ───────────────────────────────

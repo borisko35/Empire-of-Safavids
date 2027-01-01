@@ -66,7 +66,7 @@ export interface StoryCutscene {
   titleRu: string;
   chapterId: string;
   backdrop: string;
-  lines: { speaker: string; speakerName: string; text: string; textRu: string; delay?: number }[];
+  lines: { speaker: string; speakerName: string; speakerNameAz?: string; text: string; textRu: string; textAz?: string; delay?: number }[];
 }
 
 async function req<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -628,6 +628,26 @@ export const api = {
   archeryStart: (characterId: string) =>
     req<{ success: boolean; endsAt: number; targets: { x: number; z: number }[] }>('/api/game/archery/start', {
       method: 'POST', body: JSON.stringify({ characterId }),
+    }),
+
+  adventures: (characterId: string) =>
+    req<{
+      adventures: {
+        id: string; title: string; titleRu: string; titleAz: string;
+        desc: string; descRu: string; descAz: string;
+        minLevel: number; rewardGold: number; rewardExp: number;
+        completed: boolean; eligible: boolean;
+      }[];
+    }>(`/api/game/adventures?characterId=${encodeURIComponent(characterId)}`),
+
+  adventureScene: (characterId: string, adventureId: string) =>
+    req<{ success: boolean; cutscene: StoryCutscene }>('/api/game/adventures/scene', {
+      method: 'POST', body: JSON.stringify({ characterId, adventureId }),
+    }),
+
+  adventureComplete: (characterId: string, adventureId: string) =>
+    req<{ success: boolean; rewarded: boolean; gold?: number; exp?: number }>('/api/game/adventures/complete', {
+      method: 'POST', body: JSON.stringify({ characterId, adventureId }),
     }),
 
   history: (characterId: string) =>

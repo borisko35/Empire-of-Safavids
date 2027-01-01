@@ -30,6 +30,7 @@ import { MONSTERS_DATABASE } from '../data/monsters';
 import { HISTORICAL_EVENTS } from '../data/historicalEvents';
 import { FACTIONS } from '../services/ReputationService';
 import { ARCHERY_TARGET_ID, ARCHERY_TARGETS, ARCHERY_MIN_RANGE, archeryTargetPositions, archeryCenter, ARCHERY_ID } from '../systems/ArcheryContest';
+import { ADVENTURES } from '../data/adventures';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -164,6 +165,49 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Кинематографические приключения (§420)', () => {
+  it('три истории с репликами на трёх языках и наградой', () => {
+    expect(ADVENTURES.length).toBeGreaterThanOrEqual(3);
+    const ids = new Set<string>();
+    for (const a of ADVENTURES) {
+      expect(ids.has(a.id)).toBe(false);
+      ids.add(a.id);
+      expect({ id: a.id, ru: !!a.titleRu, en: !!a.title, az: !!a.titleAz }).toEqual({ id: a.id, ru: true, en: true, az: true });
+      expect({ id: a.id, ru: !!a.descRu, en: !!a.desc, az: !!a.descAz }).toEqual({ id: a.id, ru: true, en: true, az: true });
+      expect(a.minLevel).toBeGreaterThanOrEqual(1);
+      expect(a.rewardGold).toBeGreaterThan(0);
+      expect(a.rewardExp).toBeGreaterThan(0);
+      expect(a.lines.length).toBeGreaterThanOrEqual(3);
+      for (const l of a.lines) {
+        expect({ line: l.speaker, ru: !!l.textRu, en: !!l.text, az: !!l.textAz }).toEqual({ line: l.speaker, ru: true, en: true, az: true });
+        expect({ line: l.speaker, ru: !!l.speakerNameRu, en: !!l.speakerName, az: !!l.speakerNameAz }).toEqual({ line: l.speaker, ru: true, en: true, az: true });
+      }
+    }
+  });
+
+  it('награда только за первое прохождение, сцена открывается сервером', () => {
+    const svc = читать('server/src/systems/AdventureService.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    const cutscene = читать('client/src/app/cutscene.ts');
+    const migration = читать('database/migrations/091_adventures.sql');
+    must(/ON CONFLICT \(character_id, adventure_id\) DO NOTHING/.test(svc), 'нет защиты от повторной награды');
+    must(/addGoldReward\(characterId, def\.rewardGold\)/.test(svc), 'золото мимо addGoldReward');
+    must(/addExperience\(characterId, def\.rewardExp\)/.test(svc), 'опыт мимо addExperience');
+    must(/DELETE FROM character_adventures/.test(svc), 'сбой награды не откатывает запись');
+    must(/gameRouter\.get\('\/adventures'/.test(routes), 'нет списка приключений');
+    must(/gameRouter\.post\('\/adventures\/scene'/.test(routes), 'нет выдачи сцены');
+    must(/gameRouter\.post\('\/adventures\/complete'/.test(routes), 'нет завершения приключения');
+    must(/api\.adventureScene\(characterId, a\.id\)/.test(panel), 'кнопка не открывает сцену');
+    must(/playCutscene\(cutscene/.test(panel), 'сцена не показывается оверлеем');
+    must(/renderAdventures\(box, charId\)/.test(panel), 'раздел не вызван в панели задач');
+    must(/adventureComplete: \(characterId: string/.test(apiSrc), 'клиент не завершает приключение');
+    must(/textAz/.test(cutscene), 'оверлей не знает азербайджанский текст');
+    must(/CREATE TABLE IF NOT EXISTS character_adventures/.test(migration), 'нет таблицы приключений');
   });
 });
 

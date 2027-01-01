@@ -14,8 +14,10 @@ export type CutsceneData = StoryCutscene;
 export interface CutsceneLine {
   speaker: string;
   speakerName: string;
+  speakerNameAz?: string;
   text: string;
   textRu: string;
+  textAz?: string;
   delay?: number;
 }
 
@@ -92,7 +94,9 @@ function stopTyping(): void {
 }
 
 function lineText(line: CutsceneLine): string {
-  return lang() === 'en' ? line.text : line.textRu;
+  if (lang() === 'en') return line.text;
+  if (lang() === 'az' && line.textAz) return line.textAz;
+  return line.textRu;
 }
 
 function showLine(): void {
@@ -102,7 +106,7 @@ function showLine(): void {
   if (!line) { closeCutscene(); return; }
 
   const speakerEl = el('cutscene-who');
-  if (speakerEl) speakerEl.textContent = line.speakerName;
+  if (speakerEl) speakerEl.textContent = lang() === 'az' && line.speakerNameAz ? line.speakerNameAz : line.speakerName;
   const textEl = el('cutscene-text');
   if (!textEl) { closeCutscene(); return; }
 

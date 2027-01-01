@@ -1472,6 +1472,16 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "adventures": {
+    "title": "Kinematik macəralar",
+    "intro": "İmperiyanın qısa hekayə səhnələri. Səhnəyə bax və ilk tamamlama üçün mükafat qazan.",
+    "watch": "İzlə",
+    "rewatch": "Yenidən izlə",
+    "locked": "Macəra əlçatan deyil",
+    "rewarded": "Mükafat: +{gold} qızıl · +{exp} təcrübə",
+    "reward": "Mükafat: {gold} qızıl · {exp} təcrübə",
+    "need_level": "səviyyə {level} lazımdır"
+  },
   "archery": {
     "title": "İsfahan atıcılıq meydançası",
     "start": "Atəşi başlat",

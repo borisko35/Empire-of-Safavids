@@ -18,6 +18,7 @@ import { приветствие } from '../systems/WelcomeRewards';
 import { осада } from '../systems/SiegeOnboarding';
 import { история } from '../systems/LivingHistory';
 import { стрельбище } from '../systems/ArcheryContest';
+import { приключения } from '../systems/AdventureService';
 import { QUESTS_DATABASE, getAvailableQuests } from '../data/quests';
 import { DUNGEONS_DATABASE, getDungeonsByLevel } from '../data/dungeons';
 import { getWorldBosses } from '../data/monsters';
@@ -1679,6 +1680,43 @@ gameRouter.post('/archery/start', secureMiddleware, requireCharacterOwnership(),
     const result = await стрельбище.start(String(req.body?.characterId ?? ''));
     if (!result.ok) return res.status(400).json({ error: result.code });
     return res.json({ success: true, endsAt: result.endsAt, targets: result.targets });
+  })
+);
+
+// GET /api/game/adventures — кинематографические приключения (§420)
+gameRouter.get('/adventures', secureMiddleware,
+  asyncHandler(async (req: Request, res: Response) => {
+    const characterId = String(req.query.characterId ?? '');
+    if (!characterId) return res.status(400).json({ error: 'characterId is required' });
+    const свой = await characterService.getCharacterById(characterId).catch(() => null);
+    if (!свой || свой.userId !== req.userId) {
+      return res.status(403).json({ error: 'Character does not belong to you' });
+    }
+    return res.json(await приключения.status(characterId));
+  })
+);
+
+// POST /api/game/adventures/scene — получить сцену приключения (§420)
+gameRouter.post('/adventures/scene', secureMiddleware, requireCharacterOwnership(),
+  asyncHandler(async (req: Request, res: Response) => {
+    const result = await приключения.scene(
+      String(req.body?.characterId ?? ''),
+      String(req.body?.adventureId ?? ''),
+    );
+    if (!result.ok) return res.status(400).json({ error: result.code });
+    return res.json({ success: true, cutscene: result.cutscene });
+  })
+);
+
+// POST /api/game/adventures/complete — завершить приключение и получить награду (§420)
+gameRouter.post('/adventures/complete', secureMiddleware, requireCharacterOwnership(),
+  asyncHandler(async (req: Request, res: Response) => {
+    const result = await приключения.complete(
+      String(req.body?.characterId ?? ''),
+      String(req.body?.adventureId ?? ''),
+    );
+    if (!result.ok) return res.status(400).json({ error: result.code });
+    return res.json({ success: true, rewarded: result.rewarded, gold: result.gold, exp: result.exp });
   })
 );
 

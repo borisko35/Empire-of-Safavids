@@ -1472,6 +1472,16 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "adventures": {
+    "title": "Cinematic Adventures",
+    "intro": "Short story scenes of the empire. Watch a scene and earn a reward for the first completion.",
+    "watch": "Watch",
+    "rewatch": "Watch again",
+    "locked": "Adventure is unavailable",
+    "rewarded": "Reward: +{gold} gold · +{exp} exp",
+    "reward": "Reward: {gold} gold · {exp} exp",
+    "need_level": "requires level {level}"
+  },
   "archery": {
     "title": "Isfahan Archery Range",
     "start": "Start shooting",
