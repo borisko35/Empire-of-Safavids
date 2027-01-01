@@ -36,7 +36,7 @@ import { NPC_DYNAMIC_PROFILES } from '../data/npcDynamicProfiles';
 import { LEGACY_TITLE_RU, LEGACY_GOLD, LEGACY_EXP, LEGACY_REQUIRED_CONSEQUENCES } from '../systems/StoryLegacy';
 import { promoCodeFor, normalizePromoCode, PROMO_NEWCOMER_MAX_LEVEL, PROMO_INVITER_GOLD, PROMO_REDEEMER_GOLD } from '../systems/PromoReferrals';
 import { LOGIN_STREAK_MAX, LOGIN_REWARDS, loginRewardFor } from '../systems/DailyLogin';
-import { BESTIARY_FIRST_KILL_EXP } from '../systems/Bestiary';
+import { BESTIARY_FIRST_KILL_EXP, BESTIARY_MILESTONES } from '../systems/Bestiary';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -171,6 +171,30 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Награды за коллекцию бестиария (§427)', () => {
+  it('ступени растут, награда одна на ступень', () => {
+    expect(BESTIARY_MILESTONES.length).toBeGreaterThan(0);
+    for (let i = 1; i < BESTIARY_MILESTONES.length; i++) {
+      expect(BESTIARY_MILESTONES[i].count).toBeGreaterThan(BESTIARY_MILESTONES[i - 1].count);
+      expect(BESTIARY_MILESTONES[i].gold).toBeGreaterThan(BESTIARY_MILESTONES[i - 1].gold);
+    }
+    const src = читать('server/src/systems/Bestiary.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    const migration = читать('database/migrations/096_bestiary_milestones.sql');
+    must(/ON CONFLICT \(character_id, milestone\) DO NOTHING/.test(src), 'ступень можно забрать дважды');
+    must(/if \(list\.discovered < def\.count\) return \{ ok: false, code: 'not_reached' \}/.test(src), 'ступень открывается раньше срока');
+    must(/addGoldReward\(characterId, def\.gold\)/.test(src), 'золото мимо addGoldReward');
+    must(/addExperience\(characterId, def\.exp\)/.test(src), 'опыт мимо addExperience');
+    must(/gameRouter\.get\('\/bestiary\/milestones'/.test(routes), 'нет маршрута ступеней');
+    must(/gameRouter\.post\('\/bestiary\/milestones\/claim'/.test(routes), 'нет получения ступени');
+    must(/api\.bestiaryMilestoneClaim\(characterId, m\.count\)/.test(panel), 'кнопка ступени не подключена');
+    must(/bestiaryMilestoneClaim: \(characterId: string/.test(apiSrc), 'клиент не зовёт получение ступени');
+    must(/CREATE TABLE IF NOT EXISTS bestiary_milestones/.test(migration), 'нет таблицы ступеней');
   });
 });
 

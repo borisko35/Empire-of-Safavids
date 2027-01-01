@@ -1501,6 +1501,14 @@
     "discovered": "Qələbələr: {n}",
     "locked": "Hələ rast gəlinməyib",
     "empty": "Hələ heç kimsə ilə rastlaşmamısan. İlk öldürmə qeydi açacaq."
+,
+    "milestone_title": "Kolleksiya mükafatları",
+    "milestone_need": "Növ aç: {n}",
+    "milestone_reward": "{gold} qızıl · {exp} təcrübə",
+    "milestone_claim": "Götür",
+    "milestone_claimed": "Alınıb",
+    "milestone_success": "Mükafat alındı: +{gold} qızıl · +{exp} təcrübə",
+    "milestone_failed": "Mükafat hələ əlçatan deyil"
   },
   "login_streak": {
     "title": "Gündəlik giriş",

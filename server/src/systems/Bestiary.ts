@@ -12,6 +12,29 @@ import type { Region } from '../types/game.types';
 
 export const BESTIARY_FIRST_KILL_EXP = 25;
 
+/** Ступени награды за число открытых видов (§427) */
+export const BESTIARY_MILESTONES: readonly { count: number; gold: number; exp: number }[] = [
+  { count: 5, gold: 100, exp: 100 },
+  { count: 10, gold: 250, exp: 250 },
+  { count: 15, gold: 500, exp: 500 },
+  { count: 20, gold: 800, exp: 800 },
+  { count: 25, gold: 1200, exp: 1200 },
+  { count: 30, gold: 2000, exp: 2000 },
+];
+
+export interface BestiaryMilestone {
+  count: number;
+  gold: number;
+  exp: number;
+  reached: boolean;
+  claimed: boolean;
+}
+
+export interface BestiaryMilestones {
+  discovered: number;
+  milestones: BestiaryMilestone[];
+}
+
 export interface BestiaryEntry {
   id: string;
   nameRu: string;
@@ -81,6 +104,44 @@ export class Bestiary {
       total: entries.length,
       entries,
     };
+  }
+
+  async milestones(characterId: string): Promise<BestiaryMilestones> {
+    const list = await this.list(characterId);
+    const rows = await this.db.query<{ milestone: number }>(
+      'SELECT milestone FROM bestiary_milestones WHERE character_id = $1',
+      [characterId],
+    ).catch(() => []);
+    const claimed = new Set(rows.map((r) => Number(r.milestone)));
+    return {
+      discovered: list.discovered,
+      milestones: BESTIARY_MILESTONES.map((m) => ({
+        ...m,
+        reached: list.discovered >= m.count,
+        claimed: claimed.has(m.count),
+      })),
+    };
+  }
+
+  async claimMilestone(characterId: string, count: number): Promise<
+    | { ok: true; gold: number; exp: number }
+    | { ok: false; code: 'bad_milestone' | 'not_reached' | 'already_claimed' }
+  > {
+    const def = BESTIARY_MILESTONES.find((m) => m.count === Number(count));
+    if (!def) return { ok: false, code: 'bad_milestone' };
+    const list = await this.list(characterId);
+    if (list.discovered < def.count) return { ok: false, code: 'not_reached' };
+    const inserted = await this.db.query<{ milestone: number }>(
+      `INSERT INTO bestiary_milestones (character_id, milestone, claimed_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (character_id, milestone) DO NOTHING
+       RETURNING milestone`,
+      [characterId, def.count],
+    ).catch(() => []);
+    if (!inserted.length) return { ok: false, code: 'already_claimed' };
+    await this.characters.addGoldReward(characterId, def.gold);
+    await this.characters.addExperience(characterId, def.exp);
+    return { ok: true, gold: def.gold, exp: def.exp };
   }
 }
 

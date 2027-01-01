@@ -1501,6 +1501,14 @@
     "discovered": "Побед: {n}",
     "locked": "Ещё не встречен",
     "empty": "Пока никого не встретил. Первое убийство откроет запись."
+,
+    "milestone_title": "Награды за коллекцию",
+    "milestone_need": "Открыть видов: {n}",
+    "milestone_reward": "{gold} золота · {exp} опыта",
+    "milestone_claim": "Забрать",
+    "milestone_claimed": "Получено",
+    "milestone_success": "Награда получена: +{gold} золота · +{exp} опыта",
+    "milestone_failed": "Награда пока недоступна"
   },
   "login_streak": {
     "title": "Ежедневный вход",

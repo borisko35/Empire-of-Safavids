@@ -1717,6 +1717,30 @@ gameRouter.get('/world-calendar', secureMiddleware,
   })
 );
 
+// GET /api/game/bestiary/milestones — награды за коллекцию (§427)
+gameRouter.get('/bestiary/milestones', secureMiddleware,
+  asyncHandler(async (req: Request, res: Response) => {
+    const characterId = String(req.query.characterId ?? '');
+    if (!characterId) return res.status(400).json({ error: 'characterId is required' });
+    const свой = await characterService.getCharacterById(characterId).catch(() => null);
+    if (!свой || свой.userId !== req.userId) {
+      return res.status(403).json({ error: 'Character does not belong to you' });
+    }
+    return res.json(await бестиарий.milestones(characterId));
+  })
+);
+
+// POST /api/game/bestiary/milestones/claim — забрать награду за ступень (§427)
+gameRouter.post('/bestiary/milestones/claim', secureMiddleware, requireCharacterOwnership(),
+  asyncHandler(async (req: Request, res: Response) => {
+    const result = await бестиарий.claimMilestone(
+      String(req.body?.characterId ?? ''), Number(req.body?.count ?? 0),
+    );
+    if (!result.ok) return res.status(400).json({ error: result.code });
+    return res.json({ success: true, ...result });
+  })
+);
+
 // GET /api/game/bestiary — журнал охотника (§425)
 gameRouter.get('/bestiary', secureMiddleware,
   asyncHandler(async (req: Request, res: Response) => {

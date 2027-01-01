@@ -1501,6 +1501,14 @@
     "discovered": "Wins: {n}",
     "locked": "Not met yet",
     "empty": "Nobody met yet. The first kill opens an entry."
+,
+    "milestone_title": "Collection rewards",
+    "milestone_need": "Discover species: {n}",
+    "milestone_reward": "{gold} gold · {exp} exp",
+    "milestone_claim": "Claim",
+    "milestone_claimed": "Claimed",
+    "milestone_success": "Reward claimed: +{gold} gold · +{exp} exp",
+    "milestone_failed": "Reward is not available yet"
   },
   "login_streak": {
     "title": "Daily Login",

@@ -2861,6 +2861,41 @@ async function renderBestiary(box: HTMLElement, characterId: string): Promise<vo
       `<span class="friend-info">${t('bestiary.discovered').replace('{n}', String(e.kills))}</span>`;
     box.append(row);
   }
+
+  // Награды за коллекцию (§427)
+  try {
+    const ms = await api.bestiaryMilestones(characterId);
+    const msHead = document.createElement('div');
+    msHead.className = 'panel-subhead';
+    msHead.textContent = t('bestiary.milestone_title');
+    box.append(msHead);
+    for (const m of ms.milestones) {
+      const row = document.createElement('div');
+      row.className = 'friend-entry';
+      const reward = t('bestiary.milestone_reward').replace('{gold}', String(m.gold)).replace('{exp}', String(m.exp));
+      row.innerHTML = `<span class="friend-name">${t('bestiary.milestone_need').replace('{n}', String(m.count))}</span>` +
+        `<span class="friend-info">${reward}</span>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'region-travel';
+      btn.textContent = m.claimed ? t('bestiary.milestone_claimed') : t('bestiary.milestone_claim');
+      btn.disabled = m.claimed || !m.reached;
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          const r = await api.bestiaryMilestoneClaim(characterId, m.count);
+          toast(t('bestiary.milestone_success').replace('{gold}', String(r.gold)).replace('{exp}', String(r.exp)), 'success');
+          await loadTasks();
+          refreshBars();
+        } catch {
+          toast(t('bestiary.milestone_failed'), 'error');
+          await loadTasks().catch(() => {});
+        }
+      };
+      row.append(btn);
+      box.append(row);
+    }
+  } catch { /* награды коллекции не обязаны доезжать */ }
 }
 
 // ── Ежедневный вход и серия дней (§424) ────────────────────

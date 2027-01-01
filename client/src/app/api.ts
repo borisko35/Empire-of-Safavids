@@ -641,6 +641,15 @@ export const api = {
     req<{ discovered: number; total: number; entries: { id: string; nameRu: string; name: string; level: number; type: string; region: string; description: string; kills: number; discovered: boolean }[] }>(
       `/api/game/bestiary?characterId=${encodeURIComponent(characterId)}`),
 
+  bestiaryMilestones: (characterId: string) =>
+    req<{ discovered: number; milestones: { count: number; gold: number; exp: number; reached: boolean; claimed: boolean }[] }>(
+      `/api/game/bestiary/milestones?characterId=${encodeURIComponent(characterId)}`),
+
+  bestiaryMilestoneClaim: (characterId: string, count: number) =>
+    req<{ success: boolean; gold: number; exp: number }>('/api/game/bestiary/milestones/claim', {
+      method: 'POST', body: JSON.stringify({ characterId, count }),
+    }),
+
   dailyLogin: (characterId: string) =>
     req<{ streak: number; nextStreak: number; totalClaims: number; canClaim: boolean; maxStreak: number; rewardGold: number; rewardExp: number }>(
       `/api/game/daily-login?characterId=${encodeURIComponent(characterId)}`),
