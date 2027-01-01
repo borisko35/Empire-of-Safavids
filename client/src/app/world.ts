@@ -43,6 +43,7 @@ import { isCombatErrorCode, COMBAT_ERROR_KEYS } from '../../../shared/combatErro
 import { setActiveDebuffs, addDebuff, clearDebuffs, isStunnedNow } from './debuffs';
 import { setStance, isStance, getStance, STANCES, STANCE_ORDER } from './stance';
 import { icon, type IconName } from '../ui/icons';
+import { появиться } from './uiMotion';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -517,7 +518,10 @@ export function openPanelById(panel: string): void {
   // закрывает остальные, и снять их нечем, кроме повторного клика по кнопке
   // в ряду (о чём нигде не написано).
   closeAllPanels();
+  // hidden снимается СИНХРОННО — состояние решает по нему togglePanel/Esc,
+  // а анимация лишь красит уже показанное (§403, см. uiMotion.ts).
   el.classList.remove('hidden');
+  появиться(el, 18);
   document.querySelector<HTMLButtonElement>(`.panel-toggles button[data-panel="${panel}"]`)
     ?.classList.add('active');
   audio.playFile('click', '/game/sounds/click.ogg', 0.45);
@@ -896,6 +900,10 @@ export function showScreen(id: string): void {
   for (const el of document.querySelectorAll<HTMLElement>('.screen')) {
     el.classList.toggle('hidden', el.id !== id);
   }
+  // Появление нового экрана — тем же слоем, что и панели (§403): вход →
+  // персонажи → мир. Скрытие остаётся мгновенным, см. uiMotion.ts.
+  const показанный = document.getElementById(id) as HTMLElement | null;
+  if (показанный && !показанный.classList.contains('hidden')) появиться(показанный);
 }
 
 // ── Сокет-протокол ───────────────────────────────────────────

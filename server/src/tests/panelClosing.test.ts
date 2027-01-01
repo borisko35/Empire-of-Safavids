@@ -99,6 +99,10 @@ function panelApi(document: unknown) {
       // Звук к предмету проверок отношения не имеет, поэтому он уходит в
       // тот же регистр и в подсчётах не участвует.
       audio: { playFile: rec('playFile') },
+      // Появление панели через gsap (§403, uiMotion.ts). Как и звук —
+      // к исходу проверок отношения не имеет, но без заглушки тело падает
+      // с «ReferenceError: появиться is not defined».
+      появиться: rec('появиться'),
     },
   );
   return { api: run(document as never), calls };
