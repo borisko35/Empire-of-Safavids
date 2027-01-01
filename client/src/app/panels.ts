@@ -2744,6 +2744,8 @@ async function loadTasks(): Promise<void> {
         box.append(заметка);
       }
     } catch { /* наблюдение не обязано доезжать */ }
+    // Наследие героя — последствия сюжета (§422)
+    try { await renderLegacy(box, charId); } catch { /* наследие не обязано доезжать */ }
     // Память и дружба с жителями (§421)
     try { await renderNpcRelations(box, charId); } catch { /* память NPC не обязана доезжать */ }
     // Кинематографические приключения (§420)
@@ -2779,6 +2781,69 @@ async function loadTasks(): Promise<void> {
       box.append(row);
     }
   } catch { box.innerHTML = `<div class="lb-empty">${t('tasks.unavailable')}</div>`; }
+}
+
+// ── Наследие героя — последствия сюжета (§422) ─────────────
+
+async function renderLegacy(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.legacy(characterId);
+  const lang = document.documentElement.lang;
+  const pick = (ru: string, en: string, az?: string): string => lang === 'ru' ? ru : lang === 'az' && az ? az : en;
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('legacy.title');
+  box.append(head);
+
+  const intro = document.createElement('div');
+  intro.className = 'lb-empty';
+  intro.textContent = t('legacy.intro');
+  box.append(intro);
+
+  if (!data.consequences.length) {
+    const empty = document.createElement('div');
+    empty.className = 'lb-empty';
+    empty.textContent = t('legacy.empty').replace('{n}', String(data.required));
+    box.append(empty);
+    return;
+  }
+
+  for (const c of data.consequences) {
+    const row = document.createElement('div');
+    row.className = 'friend-entry';
+    const kind = c.kind === 'chapter' ? t('legacy.kind_chapter') : t('legacy.kind_history');
+    const title = pick(c.titleRu, c.title, c.titleAz);
+    const detail = c.detailRu || c.detail ? pick(c.detailRu ?? '', c.detail ?? '', c.detailAz) : '';
+    row.innerHTML = `<span class="friend-name">${kind}: ${title}</span>` +
+      (detail ? `<span class="friend-info">${detail}</span>` : '');
+    box.append(row);
+  }
+
+  const reward = document.createElement('div');
+  reward.className = 'lb-empty';
+  reward.textContent = t('legacy.reward')
+    .replace('{title}', pick(data.titleRu, data.title))
+    .replace('{gold}', String(data.rewardGold))
+    .replace('{exp}', String(data.rewardExp));
+  box.append(reward);
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'region-travel';
+  btn.textContent = data.claimed ? t('legacy.claimed') : t('legacy.claim');
+  btn.disabled = data.claimed || !data.eligible;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const r = await api.legacyClaim(characterId);
+      toast(t('legacy.title_granted').replace('{title}', pick(r.titleRu, r.title)), 'success');
+      await loadTasks();
+      refreshBars();
+    } catch {
+      toast(t('legacy.claim_failed'), 'error');
+      await loadTasks().catch(() => {});
+    }
+  };
+  box.append(btn);
 }
 
 // ── Память и дружба с жителями (§421) ──────────────────────

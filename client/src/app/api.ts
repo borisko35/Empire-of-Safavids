@@ -630,6 +630,18 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  legacy: (characterId: string) =>
+    req<{
+      consequences: { id: string; kind: 'chapter' | 'history'; title: string; titleRu: string; titleAz?: string; detail?: string; detailRu?: string; detailAz?: string }[];
+      claimed: boolean; eligible: boolean; required: number;
+      title: string; titleRu: string; rewardGold: number; rewardExp: number;
+    }>(`/api/game/legacy?characterId=${encodeURIComponent(characterId)}`),
+
+  legacyClaim: (characterId: string) =>
+    req<{ success: boolean; rewarded: boolean; title: string; titleRu: string; gold?: number; exp?: number }>('/api/game/legacy/claim', {
+      method: 'POST', body: JSON.stringify({ characterId }),
+    }),
+
   npcRelationships: (characterId: string) =>
     req<{
       relationships: {

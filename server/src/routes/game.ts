@@ -20,6 +20,7 @@ import { история } from '../systems/LivingHistory';
 import { стрельбище } from '../systems/ArcheryContest';
 import { приключения } from '../systems/AdventureService';
 import { памятьNPC } from '../services/NpcMemoryService';
+import { наследие } from '../systems/StoryLegacy';
 import { QUESTS_DATABASE, getAvailableQuests } from '../data/quests';
 import { DUNGEONS_DATABASE, getDungeonsByLevel } from '../data/dungeons';
 import { getWorldBosses } from '../data/monsters';
@@ -1681,6 +1682,28 @@ gameRouter.post('/archery/start', secureMiddleware, requireCharacterOwnership(),
     const result = await стрельбище.start(String(req.body?.characterId ?? ''));
     if (!result.ok) return res.status(400).json({ error: result.code });
     return res.json({ success: true, endsAt: result.endsAt, targets: result.targets });
+  })
+);
+
+// GET /api/game/legacy — наследие героя и последствия сюжета (§422)
+gameRouter.get('/legacy', secureMiddleware,
+  asyncHandler(async (req: Request, res: Response) => {
+    const characterId = String(req.query.characterId ?? '');
+    if (!characterId) return res.status(400).json({ error: 'characterId is required' });
+    const свой = await characterService.getCharacterById(characterId).catch(() => null);
+    if (!свой || свой.userId !== req.userId) {
+      return res.status(403).json({ error: 'Character does not belong to you' });
+    }
+    return res.json(await наследие.status(characterId));
+  })
+);
+
+// POST /api/game/legacy/claim — забрать наследие героя (§422)
+gameRouter.post('/legacy/claim', secureMiddleware, requireCharacterOwnership(),
+  asyncHandler(async (req: Request, res: Response) => {
+    const result = await наследие.claim(String(req.body?.characterId ?? ''));
+    if (!result.ok) return res.status(400).json({ error: result.code });
+    return res.json({ success: true, ...result });
   })
 );
 

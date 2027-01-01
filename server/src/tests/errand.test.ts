@@ -33,6 +33,7 @@ import { ARCHERY_TARGET_ID, ARCHERY_TARGETS, ARCHERY_MIN_RANGE, archeryTargetPos
 import { ADVENTURES } from '../data/adventures';
 import { NPC_GIFT_COST, NPC_GIFT_INTERVAL_MS } from '../services/NpcMemoryService';
 import { NPC_DYNAMIC_PROFILES } from '../data/npcDynamicProfiles';
+import { LEGACY_TITLE_RU, LEGACY_GOLD, LEGACY_EXP, LEGACY_REQUIRED_CONSEQUENCES } from '../systems/StoryLegacy';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -167,6 +168,35 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Наследие героя — последствия сюжета (§422)', () => {
+  it('наследие требует двух последствий и даёт награду', () => {
+    expect(LEGACY_REQUIRED_CONSEQUENCES).toBe(2);
+    expect(LEGACY_GOLD).toBeGreaterThan(0);
+    expect(LEGACY_EXP).toBeGreaterThan(0);
+    expect(LEGACY_TITLE_RU.length).toBeGreaterThan(3);
+  });
+
+  it('выдаётся один раз, с откатом при сбое награды', () => {
+    const src = читать('server/src/systems/StoryLegacy.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    const migration = читать('database/migrations/092_character_legacy.sql');
+    must(/ON CONFLICT \(character_id\) DO NOTHING/.test(src), 'нет защиты от повторной выдачи');
+    must(/addGoldReward\(characterId, LEGACY_GOLD\)/.test(src), 'золото мимо addGoldReward');
+    must(/addExperience\(characterId, LEGACY_EXP\)/.test(src), 'опыт мимо addExperience');
+    must(/DELETE FROM character_legacy/.test(src), 'сбой награды не откатывает наследие');
+    must(/character_quests WHERE character_id = \$1 AND status = 'completed'/.test(src), 'главы не читаются из квестов');
+    must(/character_history WHERE character_id = \$1/.test(src), 'выборы не читаются из истории');
+    must(/gameRouter\.get\('\/legacy'/.test(routes), 'нет маршрута наследия');
+    must(/gameRouter\.post\('\/legacy\/claim'/.test(routes), 'нет получения наследия');
+    must(/api\.legacyClaim\(characterId\)/.test(panel), 'кнопка наследия не подключена');
+    must(/renderLegacy\(box, charId\)/.test(panel), 'раздел не вызван в панели задач');
+    must(/legacyClaim: \(characterId: string/.test(apiSrc), 'клиент не зовёт наследие');
+    must(/CREATE TABLE IF NOT EXISTS character_legacy/.test(migration), 'нет таблицы наследия');
   });
 });
 

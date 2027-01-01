@@ -1472,6 +1472,18 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "legacy": {
+    "title": "Hero Legacy",
+    "intro": "Your choices and completed chapters leave a mark on the empire.",
+    "empty": "More consequences needed: {n}",
+    "kind_chapter": "Chapter",
+    "kind_history": "Choice",
+    "reward": "Legacy: title «{title}», {gold} gold and {exp} exp",
+    "claim": "Claim legacy",
+    "claimed": "Legacy claimed",
+    "title_granted": "Legacy received: {title}",
+    "claim_failed": "Legacy is not available yet"
+  },
   "npc_memory": {
     "title": "Memory and Friendship of Locals",
     "intro": "The people of the empire remember your deeds, gifts and grudges. Friendship grows from quests and gifts.",

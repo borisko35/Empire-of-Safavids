@@ -1472,6 +1472,18 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "legacy": {
+    "title": "Qəhrəmanın irsi",
+    "intro": "Qərarların və keçdiyin fəsillər imperiyada iz qoyur.",
+    "empty": "Daha {n} nəticə lazımdır",
+    "kind_chapter": "Fəsil",
+    "kind_history": "Seçim",
+    "reward": "İrs: «{title}» titulu, {gold} qızıl və {exp} təcrübə",
+    "claim": "İrsi götür",
+    "claimed": "İrs alındı",
+    "title_granted": "İrs alındı: {title}",
+    "claim_failed": "İrs hələ əlçatan deyil"
+  },
   "npc_memory": {
     "title": "Sakinlərin yaddaşı və dostluğu",
     "intro": "İmperiya sakinləri əməllərini, hədiyyələrini və inciklərini xatırlayır. Dostluq tapşırıq və hədiyyələrdən artır.",
