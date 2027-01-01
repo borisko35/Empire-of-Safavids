@@ -10,7 +10,9 @@ import * as THREE from 'three';
 import { CITY, CIV_COLLIDERS, COLLIDERS, groundHeight, waterMask } from './terrain';
 import { clothTexture, skinTexture, skinNormalTexture, hairTexture, hairNormalTexture } from './textures';
 import { spriteVisible } from './spriteClamp';
-import { загрузитьСцену, загрузитьКлип, подогнать, безМёртвыхДорожек } from './realRig';
+import { загрузитьСцену, загрузитьКлип, подогнать } from './realRig';
+// Миксер, фильтр дорожек и фейд — из общего слоя (§401), не копией здесь.
+import { АнимацияФигуры } from './animationSystem';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 interface Civilian {
@@ -70,11 +72,12 @@ interface Civilian {
   homeZ: number;
   /** Настоящая 3D-модель (GLTF/GLB), загруженная асинхронно. */
   настоящая: THREE.Group | null;
-  /** AnimationMixer для загруженной модели. */
-  миксер: THREE.AnimationMixer | null;
-  /** Действие ( standing-idle / walking ). */
-  действие: THREE.AnimationAction | null;
-  /** Загруженные клипы анимации. */
+  /**
+   * Слой анимации загруженной модели (§401): миксер, фильтр мёртвых дорожек
+   * и фейд между idle/walk держит АнимацияФигура, а не копия здесь.
+   */
+  фигура: АнимацияФигуры | null;
+  /** Загруженные клипы анимации (сырые: чистит их слой при подключении). */
   клипы: { idle: THREE.AnimationClip | null; walk: THREE.AnimationClip | null };
   /** Процедурные части (цилиндр+тюника), которые можно скрыть после загрузки модели. */
   примитивы: THREE.Object3D[];
@@ -179,7 +182,7 @@ function одетьГорожанина(модель: THREE.Group, ткань: T
  *
  * Модель загружается асинхронно: пока она едет, горожанин остаётся на
  * процедурном риге. Когда модель пришла — процедурные части скрываются,
- * а настоящая модель анимируется через AnimationMixer.
+ * а настоящая модель анимируется через АнимацияФигуру (общий слой миксера).
  *
  * Если модель не загрузилась (нет файла, нет сети, сбой декодера) —
  * горожанин остаётся на процедурном риге навсегда. Это не ошибка, а
@@ -198,14 +201,15 @@ function loadCivModel(c: Civilian, modelName: string, ткань: THREE.Color): 
       ]).then(([idleClip, walkClip]) => {
         if (!idleClip || !walkClip) return;
         try {
-          // Чистим мёртвые дорожки (кости, которых нет в модели)
-          const cleanIdle = безМёртвыхДорожек(idleClip, fitted, modelName);
-          const cleanWalk = безМёртвыхДорожек(walkClip, fitted, modelName);
           // Клонируем скелет для каждого горожанина
           const cloned = cloneSkeleton(fitted) as THREE.Group;
           c.настоящая = cloned;
-          c.миксер = new THREE.AnimationMixer(cloned);
-          c.клипы = { idle: cleanIdle, walk: cleanWalk };
+          // Слой анимации (§401): миксер на СВОЮ модель горожанина, фильтр
+          // мёртвых дорожек и фейд idle↔walk — внутри АнимацияФигуры. БЫЛО:
+          // безМёртвыхДорожек + AnimationMixer + clipAction + fade копиями,
+          // те же три правила, что у жителей и толпы, в третьем месте.
+          c.фигура = new АнимацияФигуры(cloned, modelName);
+          c.клипы = { idle: idleClip, walk: walkClip };
           c.примитивы = [];
           // Собираем список процедурных частей для скрытия
           c.group.children.forEach((child) => {
@@ -233,9 +237,7 @@ function loadCivModel(c: Civilian, modelName: string, ткань: THREE.Color): 
             (m.material as THREE.MeshStandardMaterial).color.lerp(ткань, 0.72);
           });
           // Включаем idle-анимацию по умолчанию
-          const idleAction = c.миксер.clipAction(cleanIdle);
-          idleAction.play();
-          c.действие = idleAction;
+          c.фигура.зациклить(CIV_CLIP_IDLE, idleClip);
           // Скрываем процедурные части
           c.примитивы.forEach((p) => { p.visible = false; });
         } catch (e) {
@@ -753,8 +755,7 @@ export function createCivilians(scene: THREE.Scene): CiviliansHandle {
       hiddenUntil: 0,
       homeX: p.x, homeZ: p.z,
       настоящая: null,
-      миксер: null,
-      действие: null,
+      фигура: null,
       клипы: { idle: null, walk: null },
       примитивы: [],
     };
@@ -893,21 +894,13 @@ export function createCivilians(scene: THREE.Scene): CiviliansHandle {
       c.frameStartZ = c.group.position.z;
 
       // Если GLB-модель загружена — обновляем её анимацию
-      if (c.настоящая && c.миксер && c.клипы) {
-        c.миксер.update(dt);
-        // Переключаем клип при смене состояния
+      if (c.настоящая && c.фигура && c.клипы) {
+        // Переключаем клип при смене состояния: имя внутри слоя, повтор с тем
+        // же именем бесплатен — сравнение до обращения к клипу делает зациклить.
         const desiredName = c.state === 'walk' ? CIV_CLIP_WALK : CIV_CLIP_IDLE;
-        if (c.действие?.getClip().name !== desiredName) {
-          const desiredClip = desiredName === CIV_CLIP_WALK ? c.клипы.walk : c.клипы.idle;
-          if (desiredClip) {
-            const newAction = c.миксер.clipAction(desiredClip);
-            if (newAction) {
-              c.действие?.fadeOut(0.15);
-              newAction.reset().fadeIn(0.15).play();
-              c.действие = newAction;
-            }
-          }
-        }
+        const desiredClip = desiredName === CIV_CLIP_WALK ? c.клипы.walk : c.клипы.idle;
+        if (desiredClip) c.фигура.зациклить(desiredName, desiredClip);
+        c.фигура.вести(dt);
       } else if (c.state === 'talk') {
         // Процедурная анимация разговора (запасной вариант)
         if (c.talkWith) face(c, c.talkWith.group.position.x, c.talkWith.group.position.z, dt);
@@ -1202,7 +1195,7 @@ export function createCivilians(scene: THREE.Scene): CiviliansHandle {
           }
         });
       }
-      c.миксер?.stopAllAction();
+      c.фигура?.dispose();
     }
     scene.remove(all);
     CIV_COLLIDERS.length = 0;
