@@ -236,7 +236,7 @@
     "armor_broken": "Zireh çatladı",
     "parry_success": "Dəf edildi!",
     "attack_hint": "Hücum üçün canavara klikləyin",
-    "move_hint": "WASD — hərəkət · Shift — qaç · Space — tullan · LMB — hücum · RMB — blok · Siçan — kamera · 1–4 — bacarıqlar · M — xəritə · F — personaj · G — gildiya · J — tapşırıqlar · Enter — söhbət",
+    "move_hint": "WASD — hərəkət · Shift — qaç · Space — tullan · LMB — hücum · RMB — blok · Siçan — kamera · 1–8 — bacarıqlar · M — xəritə · F — personaj · G — gildiya · J — tapşırıqlar · Enter — söhbət",
     "died": "Siz öldünüz…",
     "respawned": "Başlanğıc nöqtəsində dirildiniz",
     "autobattle_on": "Avtodöyüş açıldı",
@@ -1818,7 +1818,11 @@
     "cooldown_label": "КД ",
     "skill_noun": "Bacarıq",
     "socket_filled_label": "{name} — slot {n}",
-    "socket_empty_label": "Slot {n} boşdur"
+    "socket_empty_label": "Slot {n} boşdur",
+    "sockets_used": "{n} / {t} dolu",
+    "reset_sockets": "Yuvaları sıfırla",
+    "combat_title": "Döyüş bacarıqları",
+    "sockets_hint": "1–{t} düymələri: yuvada göstərilən bacarıq · öyrənilmiş bacarığı yuvaya sürükləyin · bacarığı çıxarmaq üçün yuvaya basın"
   },
   "prof": {
     "warrior": "Döyüşçü",

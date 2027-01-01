@@ -236,7 +236,7 @@
     "armor_broken": "Armor cracked",
     "parry_success": "Parried!",
     "attack_hint": "Click a monster to attack it",
-    "move_hint": "WASD — move · Shift — run · Space — jump · LMB — attack · RMB — block · Mouse — camera · 1–4 — skills · M — map · F — character · G — guild · J — quests · Enter — chat",
+    "move_hint": "WASD — move · Shift — run · Space — jump · LMB — attack · RMB — block · Mouse — camera · 1–8 — skills · M — map · F — character · G — guild · J — quests · Enter — chat",
     "died": "You have fallen…",
     "respawned": "Respawned at the starting point",
     "autobattle_on": "Auto-battle on",
@@ -1818,7 +1818,11 @@
     "cooldown_label": "CD ",
     "skill_noun": "Skill",
     "socket_filled_label": "{name} — socket {n}",
-    "socket_empty_label": "Socket {n} empty"
+    "socket_empty_label": "Socket {n} empty",
+    "sockets_used": "{n} of {t} used",
+    "reset_sockets": "Reset sockets",
+    "combat_title": "Combat skills",
+    "sockets_hint": "Keys 1–{t}: the skill shown in the socket · drag a learned skill into a socket · click a socket to clear it"
   },
   "prof": {
     "warrior": "Warrior",

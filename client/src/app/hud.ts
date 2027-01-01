@@ -25,7 +25,8 @@ import type { ActiveBuff } from './api';
 import { t, tOr, имяПредмета } from './i18n';
 import { fogLayerFor, worldFogMask } from './minimapFog';
 import { icon } from '../ui/icons';
-import { session } from './state';
+import { session, ProfessionSkillDef } from './state';
+import { SKILL_SLOTS, LOADOUT_EVENT, loadSlots, skillIconFor, type HotbarSkill } from './skillLoadout';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -187,34 +188,54 @@ export function hideTarget(): void {
   $('target-frame').classList.add('hidden');
 }
 
-// ── Панель навыков (клавиши 1–4) ─────────────────────────────
+// ── Панель навыков (клавиши 1–8) ─────────────────────────────
 const cooldowns = new Map<string, number>(); // skillId -> момент готовности
 
-export async function loadSkillbar(): Promise<void> {
-  if (!session.character) return;
-  try {
-    const { skills } = await api.skills(session.character.id);
-    session.skills = skills;
-  } catch {
-    session.skills = [];
-  }
+// Слоты, которые сейчас нарисованы в полосе навыков. Клавиатура берёт навык
+// отсюда же: игрок нажимает 1 и получает то, что видит в первом слоте.
+let hotbarSlots: (HotbarSkill | null)[] = new Array(SKILL_SLOTS).fill(null);
+let skillbarWired = false;
+
+export function getHotbarSlots(): (HotbarSkill | null)[] {
+  return hotbarSlots;
+}
+
+/** Общий набор для слотов: классовые навыки и активные навыки профессии. */
+function hotbarPool(): HotbarSkill[] {
+  const combat: HotbarSkill[] = session.skills.map((s) => ({
+    id: s.id, nameRu: s.nameRu, kind: 'combat' as const,
+    manaCost: s.manaCost, staminaCost: s.staminaCost, cooldown: s.cooldown,
+    damageMultiplier: s.damageMultiplier, aoe: s.aoe,
+  }));
+  // Пассивный навык профессии на слот не кладётся: нажатие на клавишу ничего
+  // бы не включило, а кнопка обещала бы действие.
+  const profession: HotbarSkill[] = session.professionSkills
+    .filter((s) => !!s.active)
+    .map((s) => ({
+      id: s.id, nameRu: s.nameRu, kind: 'profession' as const,
+      manaCost: s.manaCost, staminaCost: s.staminaCost, cooldown: s.cooldown,
+      active: s.active,
+    }));
+  return [...combat, ...profession];
+}
+
+function renderSkillbar(): void {
   const bar = $('skillbar');
+  if (!bar) return;
+  const charId = session.character?.id ?? '';
+  hotbarSlots = loadSlots(charId, hotbarPool());
   bar.innerHTML = '';
-  const SLOTS = 4;
-  let loadoutIds: (string | null)[] = [];
-  try { loadoutIds = JSON.parse(localStorage.getItem(`eos_skill_loadout_${session.character?.id}`) || 'null') || []; } catch { loadoutIds = []; }
-  const byId = new Map(session.skills.map((sk: any) => [sk.id, sk]));
-  for (let i = 0; i < SLOTS; i++) {
-    const skill = (loadoutIds[i] && byId.get(loadoutIds[i])) || session.skills[i];
+  for (let i = 0; i < SKILL_SLOTS; i += 1) {
+    const skill = hotbarSlots[i];
     const slot = document.createElement('div');
     slot.className = skill ? 'skill' : 'skill skill-empty';
     slot.id = skill ? `skill-${skill.id}` : `skill-slot-${i + 1}`;
     if (skill) {
-      slot.title = `${skill.nameRu} — ${t('world.mana')} ${skill.manaCost} / ${t('world.stamina')} ${skill.staminaCost}`;
-      const iconName = skillIcon(skill);
+      const name = tOr(`skills.skill_${skill.id}`, skill.nameRu);
+      slot.title = `${name} — ${t('world.mana')} ${skill.manaCost} / ${t('world.stamina')} ${skill.staminaCost}`;
       slot.innerHTML =
         `<span class="key">${i + 1}</span>` +
-        icon(iconName as any, 26) +
+        icon(skillIconFor(skill), 26) +
         `<span class="cost">${skill.manaCost || skill.staminaCost}</span>` +
         '<span class="cd"></span>';
       slot.addEventListener('click', () => window.dispatchEvent(new CustomEvent('game:skill', { detail: skill.id })));
@@ -226,23 +247,25 @@ export async function loadSkillbar(): Promise<void> {
   }
 }
 
-/** Подбор иконки навыка по его id/типам. */
-function skillIcon(skill: { id: string; damageMultiplier: number; aoe: boolean }): string {
-  const id = skill.id;
-  if (id.includes('heal') || id.includes('tonic') || id.includes('antidote')) return 'heart';
-  if (id.includes('aimed') || id.includes('arrow') || id.includes('headshot') || id.includes('eagle')) return 'bow';
-  if (id.includes('haggle') || id.includes('bulk') || id.includes('market') || id.includes('haggle')) return 'coins';
-  if (id.includes('herb') || id.includes('gather')) return 'leaf';
-  if (id.includes('forge') || id.includes('reinforce') || id.includes('masterwork')) return 'hammer';
-  if (id.includes('alams') || id.includes('zikr') || id.includes('taj')) return 'flame';
-  if (id.includes('spot') || id.includes('treasure') || id.includes('explorer')) return 'compass';
-  if (id.includes('shield') || id.includes('wall')) return 'shield';
-  if (id.includes('multi_shot') || id.includes('shot')) return 'bow';
-  if (id.includes('whirling')) return 'flame';
-  if (id.includes('whirlwind') || id.includes('battle_cry') || id.includes('power_strike') || id.includes('execution')) return 'sword';
-  return skill.aoe ? 'bolt' : 'sword';
+export async function loadSkillbar(): Promise<void> {
+  if (!session.character) return;
+  const id = session.character.id;
+  // Оба набора сразу: классовый бой и активные навыки профессии. Отказ одного
+  // не теряет другой — полоса навыков не должна пустеть из-за чужого маршрута.
+  const [combat, profession] = await Promise.all([
+    api.skills(id).catch(() => ({ skills: [] })),
+    api.getSkills(id).catch(() => ({ skills: [] as ProfessionSkillDef[] })),
+  ]);
+  session.skills = combat.skills ?? [];
+  session.professionSkills = profession.skills ?? [];
+  renderSkillbar();
+  if (!skillbarWired) {
+    skillbarWired = true;
+    // Панель навыков пишет в ту же раскладку — полоса обязана обновиться сразу,
+    // иначе игрок видит старый слот до перезахода.
+    window.addEventListener(LOADOUT_EVENT, () => renderSkillbar());
+  }
 }
-
 
 export function startCooldown(skillId: string, seconds: number): void {
   cooldowns.set(skillId, performance.now() + seconds * 1000);
@@ -268,7 +291,8 @@ export function tickCooldowns(): void {
 }
 
 function skillCooldownSeconds(id: string): number {
-  return session.skills.find((s) => s.id === id)?.cooldown ?? 3;
+  const all = [...session.skills, ...session.professionSkills];
+  return all.find((s) => s.id === id)?.cooldown ?? 3;
 }
 
 // ── Чат ──────────────────────────────────────────────────────

@@ -20,6 +20,11 @@ import { loadGuild } from './guild';
 import { RARITY_COLORS, icon } from '../ui/icons';
 import { getStance, STANCES, STANCE_ORDER } from './stance';
 import { expRequiredForLevel } from '../../../shared/constants';
+import {
+  SKILL_SLOTS, loadSlots, assignToFreeSlot, placeSkill, clearSlot, resetLoadout,
+  readProfiles, saveProfile, applyProfile, deleteProfile,
+  skillIconFor, type HotbarSkill,
+} from './skillLoadout';
 
 // Словарь имён предметов для магазина УДАЛЁН намеренно.
 //
@@ -4700,56 +4705,9 @@ function xpBar(xp: number, level: number, needed?: number): string {
     + `<div class="xp-text">${xp} / ${need} ${t('skills.xp_short')}</div>`;
 }
 
-function skillLoadoutKey(): string {
-  const id = session.character?.id;
-  return id ? `eos_skill_loadout_${id}` : 'eos_skill_loadout';
-}
-
-function readSkillLoadout(skills: { id: string }[]): ({ id: string } | null)[] {
-  const byId = new Map(skills.map((s) => [s.id, s]));
-  const slots: ({ id: string } | null)[] = [null, null, null, null];
-  const raw = localStorage.getItem(skillLoadoutKey());
-  if (raw) {
-    try {
-      const ids = JSON.parse(raw);
-      if (Array.isArray(ids)) {
-        for (let i = 0; i < 4; i++) {
-          if (typeof ids[i] === 'string' && byId.has(ids[i])) slots[i] = byId.get(ids[i])!;
-        }
-      }
-    } catch { /* ignore */ }
-    // убираем дубликаты
-    const seen = new Set<string>();
-    for (let i = 0; i < 4; i++) {
-      const s = slots[i];
-      if (s) {
-        if (seen.has(s.id)) slots[i] = null;
-        else seen.add(s.id);
-      }
-    }
-  } else {
-    for (let i = 0; i < 4 && i < skills.length; i++) slots[i] = skills[i];
-  }
-  return slots;
-}
-
-function writeSkillLoadout(slots: ({ id: string } | null)[]): void {
-  try { localStorage.setItem(skillLoadoutKey(), JSON.stringify(slots.map((s) => s ? s.id : null))); } catch { /* ignore */ }
-}
-
-function skillIcon(skill: { id: string; damageMultiplier: number; aoe: boolean }): string {
-  const id = skill.id;
-  if (id.includes('heal') || id.includes('tonic') || id.includes('antidote') || id.includes('purify')) return 'heart';
-  if (id.includes('aimed') || id.includes('arrow') || id.includes('headshot') || id.includes('eagle') || id.includes('multi_shot')) return 'bow';
-  if (id.includes('haggle') || id.includes('bulk') || id.includes('market')) return 'coins';
-  if (id.includes('herb') || id.includes('gather')) return 'leaf';
-  if (id.includes('forge') || id.includes('reinforce') || id.includes('masterwork') || id.includes('repair')) return 'hammer';
-  if (id.includes('alams') || id.includes('zikr') || id.includes('taj') || id.includes('whirling')) return 'flame';
-  if (id.includes('spot') || id.includes('treasure') || id.includes('scout')) return 'compass';
-  if (id.includes('shield') || id.includes('wall') || id.includes('shield_bash')) return 'shield';
-  if (id.includes('whirlwind') || id.includes('battle_cry') || id.includes('power_strike') || id.includes('execution')) return 'sword';
-  return skill.aoe ? 'bolt' : 'sword';
-}
+// Раскладка слотов живёт в skillLoadout.ts: её читают и панель навыков, и
+// полоса навыков, и клавиатура. Здесь только оформление панели.
+const SOCKET_COLUMNS = 4;
 
 export async function loadSkills(): Promise<void> {
   const charId = session.character?.id;
@@ -4789,123 +4747,212 @@ export async function loadSkills(): Promise<void> {
   try {
     const { skills } = await api.getSkills(charId);
     const profId = skills[0]?.professionId;
-    if (skills.length) {
-      // Прогресс каждого навыка запрашивается отдельно: в списке сервер
-      // отдаёт уровень, но не порог следующего, а без порога полоса была бы
-      // выдуманной. Отказ по одному навыку не роняет весь список.
-      const bars = await Promise.all(skills.map(async (s) => {
-        try {
-          const { progress } = await api.skillProgress(charId, s.id);
-          return xpBar(progress.xp, progress.level, progress.needed);
-        } catch {
-          return '';
-        }
-      }));
-      // Пассивный навык помечен, и кнопки «включить» не получает: такая
-      // кнопка обещала бы действие, которого у пассива нет.
-      const skillRows = (s: { id: string; nameRu: string; level: number; manaCost: number; staminaCost: number; cooldown: number; active?: unknown }, bar: string): string => {
-        const translated = t(`skills.skill_${s.id}`);
-        const name = translated && translated !== `skills.skill_${s.id}` ? translated : s.nameRu;
-        const active = !!s.active;
-        const tt = `${name} — ${t('badges.level')}${s.level} • ${t('world.mana')} ${s.manaCost} • ${t('world.stamina')} ${s.staminaCost} • ${t('skills.cooldown_label')}${s.cooldown}${t('common.seconds_short')}`;
-        // В строке одна полоса - настоящая из skillProgress (аргумент bar).
-        // Раньше рядом рисовалась вторая, ширина = level × 10%: выдуманная,
-        // к опыту навыка отношения не имеющая, - игрок видел две разные
-        // шкалы прогресса и не мог понять, какая правда (§405).
-        return `<div class="inv-item skill-row" draggable="true" data-skill-id="${s.id}" title="${tt}"><span class="skill-row-icon">${icon(skillIcon(s as any) as any, 18)}</span><b>${name}</b> — ${t('badges.level')}${s.level} ⚡${s.manaCost} 🏃${s.staminaCost}`
-          + ` <button class="inv-action" data-assign="${s.id}">${t('skills.assign_socket')}</button>`
-          + (active ? ` <button class="inv-action" data-activate="${s.id}">${t('skills.skill_activate')}</button>`
-                    : ` <i class="tag">${t('skills.skill_passive_badge')}</i>`)
-          + `${bar}</div>`;
-      };
-      const __slots = readSkillLoadout(skills);
-      const __sockets = `<div class="skill-sockets-title">${t('skills.sockets_title')}</div><div class="skill-sockets">` + __slots.map((sk, i) => {
-        if (sk) {
-          const si = skills.find((x) => x.id === sk.id);
-          const ico = si ? skillIcon(si as any) : 'sword';
-          const имя = si?.nameRu ?? sk.id ?? t('skills.skill_noun');
-          const подпись = t('skills.socket_filled_label').replace('{name}', имя).replace('{n}', String(i + 1));
-          return `<div class="skill-socket filled" data-slot="${i}" title="${имя}" aria-label="${подпись}">${icon(ico as any, 20)}<span class="key">${i + 1}</span></div>`;
-        }
-        return `<div class="skill-socket empty" data-slot="${i}" title="${t('skills.empty_slot')}" aria-label="${t('skills.socket_empty_label').replace('{n}', String(i + 1))}"><span class="key">${i + 1}</span><span class="socket"></span></div>`;
-      }).join('') + `</div>`;
-      skillsBox.innerHTML = `<div class="skill-section-title">${t('skills.sockets_title')}</div>` + __sockets + `<div class="skill-section-title">${t('skills.learned_title')}</div>` + skills.map((s, i) => skillRows(s, bars[i] ?? '')).join('');
+    // Прогресс каждого навыка запрашивается отдельно: в списке сервер
+    // отдаёт уровень, но не порог следующего, а без порога полоса была бы
+    // выдуманной. Отказ по одному навыку не роняет весь список.
+    const bars = skills.length ? await Promise.all(skills.map(async (s) => {
+      try {
+        const { progress } = await api.skillProgress(charId, s.id);
+        return xpBar(progress.xp, progress.level, progress.needed);
+      } catch {
+        return '';
+      }
+    })) : [];
 
-      // Назначение навыка в сокет: кнопка data-assign
-      skillsBox.querySelectorAll('[data-assign]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const id = (btn as HTMLButtonElement).dataset.assign;
-          const sk = skills.find((x) => x.id === id);
-          if (!sk) return;
-          const slots = readSkillLoadout(skills);
-          const empty = slots.findIndex((x) => !x);
-          if (empty < 0) { toast(t('skills.all_sockets_filled'), 'info'); return; }
-          slots[empty] = sk;
-          writeSkillLoadout(slots);
-          void loadSkills();
-        });
-      });
-      // Очистка сокета по клику
-      skillsBox.querySelectorAll('.skill-socket').forEach((el) => {
+    // Боевые навыки класса. Раньше панель про них не знала: назначить на
+    // клавишу 1–8 можно было только навык профессии, а он на клавишу не
+    // вставал — игрок нажимал 1 и получал другой удар.
+    let combatSkills: any[] = [];
+    try {
+      combatSkills = (await api.skills(charId)).skills ?? [];
+    } catch { combatSkills = []; }
+
+    const socketsBox = $('skills-sockets');
+    const nameOf = (s: { id: string; nameRu: string }): string => tOr(`skills.skill_${s.id}`, s.nameRu);
+    // Кнопка «В сокет» гаснет, если навык уже стоит в сокете: нажать её
+    // снова нечего, а живая кнопка без действия выглядела бы как поломка.
+    const assignButton = (id: string, assigned: boolean): string =>
+      `<button class="inv-action" type="button" data-assign="${id}"${assigned ? ` disabled title="${t('skills.remove_from_slot')}"` : ''}>${t('skills.assign_socket')}</button>`;
+    // На слот кладутся классовые навыки и активные навыки профессии. Пассивный
+    // навык на клавише ничего не делает, поэтому кнопки «В сокет» не получает.
+    const hotbarPool: HotbarSkill[] = [
+      ...combatSkills.map((s) => ({ ...s, kind: 'combat' as const })),
+      ...skills.filter((s: any) => !!s.active).map((s: any) => ({ ...s, kind: 'profession' as const })),
+    ];
+    const poolIds = hotbarPool.map((s) => s.id);
+
+    const renderSockets = (): void => {
+      if (!socketsBox) return;
+      const slots = loadSlots(charId, hotbarPool);
+      const filled = slots.filter((sk) => !!sk).length;
+      const profiles = readProfiles(charId);
+      const profilesHtml = profiles.map((p, i) => {
+        const name = t(`skills.loadout_profile_${i + 1}`);
+        return `<div class="skill-profile">`
+          + `<button class="inv-action" type="button" data-profile-apply="${i}" title="${name}"${p ? '' : ' disabled'}>${name}</button>`
+          + `<button class="inv-action" type="button" data-profile-save="${i}" title="${t('skills.save_loadout')}" aria-label="${t('skills.save_loadout')}">💾</button>`
+          + `<button class="inv-action" type="button" data-profile-del="${i}" title="${t('skills.delete_loadout')}" aria-label="${t('skills.delete_loadout')}"${p ? '' : ' disabled'}>✕</button>`
+          + `</div>`;
+      }).join('');
+      const socketHtml = slots.map((sk, i) => {
+        if (sk) {
+          const name = tOr(`skills.skill_${sk.id}`, sk.nameRu);
+          const label = t('skills.socket_filled_label').replace('{name}', name).replace('{n}', String(i + 1));
+          return `<div class="skill-socket filled" data-slot="${i}" tabindex="0" role="button" title="${name} — ${t('skills.remove_from_slot')}" aria-label="${label}">`
+            + `<span class="key">${i + 1}</span>${icon(skillIconFor(sk), 20)}<span class="slot-name">${name}</span></div>`;
+        }
+        return `<div class="skill-socket empty" data-slot="${i}" tabindex="0" role="button" title="${t('skills.empty_slot')}" aria-label="${t('skills.socket_empty_label').replace('{n}', String(i + 1))}">`
+          + `<span class="key">${i + 1}</span><span class="socket"></span></div>`;
+      }).join('');
+      socketsBox.innerHTML = `<div class="skill-sockets-head">`
+        + `<span class="skill-section-title">${t('skills.sockets_title')}</span>`
+        + `<span class="skill-sockets-count">${t('skills.sockets_used').replace('{n}', String(filled)).replace('{t}', String(SKILL_SLOTS))}</span>`
+        + `<button class="inv-action" type="button" data-reset-loadout>${t('skills.reset_sockets')}</button>`
+        + `</div>`
+        + `<div class="skill-sockets">${socketHtml}</div>`
+        + `<div class="skill-hint">${t('skills.sockets_hint').replace('{t}', String(SKILL_SLOTS))}</div>`
+        + `<div class="skill-profiles">` + profilesHtml + `</div>`;
+
+      // Очистка сокета нажатием и приём перетащенного навыка.
+      socketsBox.querySelectorAll('.skill-socket').forEach((el) => {
         el.addEventListener('click', () => {
           const idx = Number((el as HTMLElement).dataset.slot);
-          const slots = readSkillLoadout(skills);
-          if (Number.isFinite(idx) && idx >= 0 && idx < 4) {
-            slots[idx] = null;
-            writeSkillLoadout(slots);
-            void loadSkills();
-          }
+          clearSlot(charId, idx, poolIds);
+          void loadSkills();
         });
-      });
-      // Drag-and-drop: перетащить навык из списка в сокет
-      skillsBox.querySelectorAll('.skill-row').forEach((card) => {
-        card.addEventListener('dragstart', (e) => {
-          const id = (card as HTMLElement).dataset.skillId || '';
-          try { (e as DragEvent).dataTransfer?.setData('text/plain', id); } catch { /* ignore */ }
-          card.classList.add('dragging');
-        });
-        card.addEventListener('dragend', () => card.classList.remove('dragging'));
-      });
-      skillsBox.querySelectorAll('.skill-socket').forEach((socket) => {
-        socket.addEventListener('dragover', (e) => { e.preventDefault(); socket.classList.add('drag-over'); });
-        socket.addEventListener('dragleave', () => socket.classList.remove('drag-over'));
-        socket.addEventListener('drop', (e) => {
+        el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drag-over'); });
+        el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+        el.addEventListener('drop', (e) => {
           e.preventDefault();
-          socket.classList.remove('drag-over');
+          el.classList.remove('drag-over');
           const id = (e as DragEvent).dataTransfer?.getData('text/plain') || '';
-          const skill = skills.find((x: any) => x.id === id);
-          const idx = Number((socket as HTMLElement).dataset.slot);
-          if (!skill || !Number.isFinite(idx) || idx < 0 || idx >= 4) return;
-          const slots = readSkillLoadout(skills);
-          // если сокет уже занят — меняем местами
-          const existing = slots[idx];
-          slots[idx] = skill;
-          if (existing) {
-            // старый навык помещаем в первое свободное место (или просто в слот 0)
-            const firstFree = slots.findIndex(s => !s);
-            if (firstFree >= 0) slots[firstFree] = existing;
-            else slots[0] = existing; // fallback
-          }
-          for (let j = 0; j < 4; j++) if (j !== idx && slots[j] && slots[j]!.id === skill.id) slots[j] = null;
-          writeSkillLoadout(slots);
+          const idx = Number((el as HTMLElement).dataset.slot);
+          if (!poolIds.includes(id) || !Number.isFinite(idx)) return;
+          placeSkill(charId, idx, id, poolIds);
+          void loadSkills();
+        });
+      });
+      socketsBox.querySelector('[data-reset-loadout]')?.addEventListener('click', () => {
+        resetLoadout(charId);
+        void loadSkills();
+      });
+      socketsBox.querySelectorAll('[data-profile-apply]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number((btn as HTMLElement).dataset.profileApply);
+          if (applyProfile(charId, idx)) void loadSkills();
+        });
+      });
+      socketsBox.querySelectorAll('[data-profile-save]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number((btn as HTMLElement).dataset.profileSave);
+          saveProfile(charId, idx, poolIds);
+          void loadSkills();
+        });
+      });
+      socketsBox.querySelectorAll('[data-profile-del]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number((btn as HTMLElement).dataset.profileDel);
+          deleteProfile(charId, idx);
           void loadSkills();
         });
       });
 
-      // Включение активных навыков: Зикр, Тадж. Ответ сервера приходит
-      // сюда же, и панель перерисовывается - игрок видит, что навык работает,
-      // и сразу получает свою долю опыта.
-      skillsBox.querySelectorAll('[data-activate]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          // Через событие окна, а не напрямую в сокет: панель про сокет
-          // ничего не знает. Так же сделан вызов навыков (game:skill).
-          const id = (btn as HTMLButtonElement).dataset.activate;
-          window.dispatchEvent(new CustomEvent('game:skill-activate', { detail: id }));
+      // Клавиатура по сетке сокетов. Обработчик вешается один раз на
+      // контейнер: раньше он вешался на каждую перерисовку панели, и стрелка
+      // срабатывала несколько раз подряд. Индекс за границей больше не роняет
+      // обработчик: раньше стрелка «вверх» на первом слоте читала
+      // sockets[-1].focus у undefined.
+      if (!socketsBox.dataset.wired) {
+        socketsBox.dataset.wired = '1';
+        socketsBox.addEventListener('keydown', (e: KeyboardEvent) => {
+          const target = e.target as HTMLElement | null;
+          if (!target?.dataset?.slot) return;
+          const sockets = Array.from(socketsBox.querySelectorAll<HTMLElement>('.skill-socket'));
+          if (!sockets.length) return;
+          const idx = Math.max(0, Math.min(sockets.length - 1, Number(target.dataset.slot)));
+          let next = -1;
+          if (e.key === 'ArrowRight') next = (idx + 1) % sockets.length;
+          else if (e.key === 'ArrowLeft') next = (idx - 1 + sockets.length) % sockets.length;
+          else if (e.key === 'ArrowDown') next = (idx + SOCKET_COLUMNS) % sockets.length;
+          else if (e.key === 'ArrowUp') next = (idx - SOCKET_COLUMNS + sockets.length) % sockets.length;
+          else if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            target.click();
+            return;
+          } else return;
+          e.preventDefault();
+          sockets[next]?.focus();
         });
+      }
+    };
+
+    // Сокеты рисуются всегда: даже без навыков профессии слоты 1–8 видны и
+    // принимают боевые навыки класса.
+    renderSockets();
+    const assignedIds = new Set(
+      loadSlots(charId, hotbarPool).map((sk) => sk?.id).filter((x): x is string => !!x),
+    );
+
+    const skillRows = (s: { id: string; nameRu: string; level: number; manaCost: number; staminaCost: number; cooldown: number; active?: unknown }, bar: string): string => {
+      const name = nameOf(s);
+      const active = !!s.active;
+      const tt = `${name} — ${t('badges.level')}${s.level} • ${t('world.mana')} ${s.manaCost} • ${t('world.stamina')} ${s.staminaCost} • ${t('skills.cooldown_label')}${s.cooldown}${t('common.seconds_short')}`;
+      // В строке одна полоса - настоящая из skillProgress (аргумент bar).
+      // Раньше рядом рисовалась вторая, ширина = level × 10%: выдуманная,
+      // к опыту навыка отношения не имеющая, - игрок видел две разные
+      // шкалы прогресса и не мог понять, какая правда (§405).
+      return `<div class="inv-item skill-row"${active ? ' draggable="true"' : ''} data-skill-id="${s.id}" title="${tt}"><span class="skill-row-icon">${icon(skillIconFor(s), 18)}</span><b>${name}</b> — ${t('badges.level')}${s.level} ⚡${s.manaCost} 🏃${s.staminaCost}`
+        + (active ? ` ${assignButton(s.id, assignedIds.has(s.id))} <button class="inv-action" type="button" data-activate="${s.id}">${t('skills.skill_activate')}</button>`
+                  : ` <i class="tag">${t('skills.skill_passive_badge')}</i>`)
+        + `${bar}</div>`;
+    };
+
+    const combatRows = combatSkills.map((s) => {
+      const name = nameOf(s);
+      const tt = `${name} — ${t('world.mana')} ${s.manaCost} • ${t('world.stamina')} ${s.staminaCost} • ${t('skills.cooldown_label')}${s.cooldown}${t('common.seconds_short')}`;
+      return `<div class="inv-item skill-row" draggable="true" data-skill-id="${s.id}" title="${tt}">`
+        + `<span class="skill-row-icon">${icon(skillIconFor(s), 18)}</span><b>${name}</b>`
+        + ` ⚡${s.manaCost} 🏃${s.staminaCost}`
+        + ` ${assignButton(s.id, assignedIds.has(s.id))}</div>`;
+    }).join('');
+
+    const learnedRows = skills.map((s, i) => skillRows(s, bars[i] ?? '')).join('');
+    const emptyRow = `<div class="inv-item" style="color:var(--cream-dim)">${t('skills.no_skills')}</div>`;
+    skillsBox.innerHTML = `<div class="skill-section-title">${t('skills.combat_title')}</div>`
+      + (combatRows || emptyRow)
+      + `<div class="skill-section-title">${t('skills.learned_title')}</div>`
+      + (learnedRows || emptyRow);
+
+    // Назначение навыка в сокет: кнопка data-assign — общая для обоих наборов
+    skillsBox.querySelectorAll('[data-assign]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = (btn as HTMLButtonElement).dataset.assign!;
+        if (!assignToFreeSlot(charId, id, poolIds)) { toast(t('skills.all_sockets_filled'), 'info'); return; }
+        void loadSkills();
       });
-    } else {
-      skillsBox.innerHTML = `<div class="inv-item" style="color:var(--cream-dim)">${t('skills.no_skills')}</div>`;
-    }
+    });
+    // Drag-and-drop: перетащить навык из списка в сокет
+    skillsBox.querySelectorAll('.skill-row[draggable="true"]').forEach((card) => {
+      card.addEventListener('dragstart', (e) => {
+        const id = (card as HTMLElement).dataset.skillId || '';
+        try { (e as DragEvent).dataTransfer?.setData('text/plain', id); } catch { /* ignore */ }
+        card.classList.add('dragging');
+      });
+      card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    });
+
+    // Включение активных навыков: Зикр, Тадж. Ответ сервера приходит
+    // сюда же, и панель перерисовывается - игрок видит, что навык работает,
+    // и сразу получает свою долю опыта.
+    skillsBox.querySelectorAll('[data-activate]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        // Через событие окна, а не напрямую в сокет: панель про сокет
+        // ничего не знает. Так же сделан вызов навыков (game:skill).
+        const id = (btn as HTMLButtonElement).dataset.activate;
+        window.dispatchEvent(new CustomEvent('game:skill-activate', { detail: id }));
+      });
+    });
+
     if (profId) {
       // Список берётся у сервера, а не с фильтром на клиенте.
       //
@@ -4923,8 +4970,12 @@ export async function loadSkills(): Promise<void> {
       const { skills: available } = await api.getAvailableSkills(charId, profId);
       availBox.innerHTML = available.length
         ? `<div class="skill-section-title">${t('skills.available_title')}</div>` + available.map(s => {
-          const tt = `${s.nameRu} — ${t('badges.level')}${s.level}`;
-          return `<div class="inv-item skill-row" title="${tt}"><span class="skill-row-icon">${icon(skillIcon(s as any) as any, 18)}</span><b>${s.nameRu}</b> — ${t('badges.level')}${s.level} <button class="inv-action" data-skill="${s.id}">${t('skills.study')}</button></div>`;
+          // Имя из словаря: раньше здесь стояло s.nameRu напрямую, и игрок на
+          // en или az видел русское название в списке «Доступные навыки» рядом
+          // с переведённым «Изученные».
+          const name = nameOf(s);
+          const tt = `${name} — ${t('badges.level')}${s.level}`;
+          return `<div class="inv-item skill-row" title="${tt}"><span class="skill-row-icon">${icon(skillIconFor(s), 18)}</span><b>${name}</b> — ${t('badges.level')}${s.level} <button class="inv-action" data-skill="${s.id}">${t('skills.study')}</button></div>`;
         }).join('')
         : '';
       availBox.querySelectorAll('[data-skill]').forEach(btn => {
@@ -4938,42 +4989,6 @@ export async function loadSkills(): Promise<void> {
       });
     }
   } catch { /* ignore */ }
-      // Keyboard navigation between sockets and skill rows
-      skillsBox.addEventListener('keydown', (e: KeyboardEvent) => {
-        const focused = document.activeElement as HTMLElement;
-        if (focused.hasAttribute('data-slot')) {
-          const idx = Number(focused.dataset.slot);
-          const sockets = skillsBox.querySelectorAll('.skill-socket');
-          switch (e.key) {
-            case 'ArrowUp':
-              const prev = sockets[idx - 1];
-              if ((prev as HTMLElement).focus) (prev as HTMLElement).focus();
-              else (sockets[sockets.length - 1] as HTMLElement).focus();
-              e.preventDefault();
-              break;
-            case 'ArrowDown':
-              const next = sockets[idx + 1] as HTMLElement;
-              if (next) next.focus();
-              else (sockets[0] as HTMLElement).focus();
-              e.preventDefault();
-              break;
-            case 'Enter':
-              focused.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-              e.preventDefault();
-              break;
-            case 'Escape':
-              const dragging = skillsBox.querySelector('.dragging');
-              if (dragging) dragging.classList.remove('dragging');
-              break;
-          }
-        }
-        if (focused.hasAttribute('data-skill-id')) {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-          }
-        }
-      });
-
 }
 
 // ── Панель настроек ─────────────────────────────────────────

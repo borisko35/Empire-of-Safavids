@@ -41,6 +41,17 @@ export interface SkillDef {
   aoe: boolean;
 }
 
+/**
+ * Навык профессии с сервера: уровень, опыт и активная часть.
+ * Активный навык (Зикр, Тадж) можно положить на слот 1–8, пассивный — нет.
+ */
+export interface ProfessionSkillDef extends SkillDef {
+  professionId?: string;
+  xp?: number;
+  passive?: { damage: number; reach: number };
+  active?: { buff: string };
+}
+
 export interface RegionInfo {
   id: string;
   name: string;
@@ -87,6 +98,8 @@ export const session = {
   isGuest: localStorage.getItem('eos_guest') === '1',
   character: null as Character | null,
   skills: [] as SkillDef[],
+  /** Навыки профессии с сервера: имя и активная часть для слотов 1–8. */
+  professionSkills: [] as ProfessionSkillDef[],
   /** Локальные ресурсы (сервер их не стримит — поддерживаем сами, ресинк по событиям) */
   hp: 0, maxHp: 0, mana: 0, maxMana: 0, stamina: 0, maxStamina: 0,
   /** Бонусы экипировки для воды: снимают замедление и экономят выносливость */
@@ -146,6 +159,7 @@ export function persistAuth(token: string, userId: string, username: string, isG
   session.questState = {};
   session.character = null;
   session.skills = [];
+  session.professionSkills = [];
   session.hp = 0; session.maxHp = 0; session.mana = 0; session.maxMana = 0; session.stamina = 0; session.maxStamina = 0;
   session.waterBonus = { waterSpeed: 0, swimStamina: 0 };
   session.selfPos = { x: 0, z: 0 };
@@ -169,6 +183,7 @@ export function clearAuth(): void {
   session.isGuest = false;
   session.character = null;
   session.skills = [];
+  session.professionSkills = [];
   session.hp = 0; session.maxHp = 0; session.mana = 0; session.maxMana = 0; session.stamina = 0; session.maxStamina = 0;
   session.waterBonus = { waterSpeed: 0, swimStamina: 0 };
   session.selfPos = { x: 0, z: 0 };

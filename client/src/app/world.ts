@@ -30,7 +30,7 @@ import {
   chatMessage, chatVisible, closeChat, hideTarget, loadInventory, loadQuests, loadRegions, updateMinimap, renderUnreadBadge,
   refreshDailyTasksBadge,
   drawWorldMap,
-  loadSkillbar, openChat, refreshBars, setWorldTime, showTarget, startCooldown,
+  loadSkillbar, getHotbarSlots, openChat, refreshBars, setWorldTime, showTarget, startCooldown,
   tickCooldowns, toast, loadBuffs, clearBuffs,
   showGuestBanner, promptClaimAccount,
 } from './hud';
@@ -2013,9 +2013,12 @@ function wireInput(): void {
       // Смена боевой стойки по кругу. Конная стрельба пешком пропускается:
       // иначе каждое второе нажатие упиралось бы в отказ сервера.
       cycleStance();
-    } else if (/^Digit[1-4]$/.test(e.code)) {
+    } else if (/^Digit[1-8]$/.test(e.code)) {
+      // Навык берётся из той же раскладки, что нарисована внизу экрана:
+      // раньше клавиша читала сырой список класса мимо сокетов, и нажатие 1
+      // давало не тот удар, который игрок видел в первом слоте.
       const idx = Number(e.code.slice(5)) - 1;
-      const skill = session.skills[idx];
+      const skill = getHotbarSlots()[idx];
       if (skill) useSkill(skill.id);
     }
   };
@@ -2538,10 +2541,21 @@ function стопАвтобоя(): void {
 }
 
 function useSkill(skillId: string): void {
-  const skill = session.skills.find((s) => s.id === skillId);
-  if (!skill) return;
+  const combat = session.skills.find((s) => s.id === skillId);
+  const profession = session.professionSkills.find((s) => s.id === skillId);
+  // Активный навык профессии включается своим путём: сервер сам спишет
+  // ресурсы и проверит откат (skill:activate). Пассивный на клавишу не
+  // попадает, но если попал — молчим, а не бьём пустотой.
+  if (!combat && (!profession || !profession.active)) return;
+  const skill = combat ?? profession!;
   if (skill.manaCost > session.mana || skill.staminaCost > session.stamina) {
     toast(`${t('common.error')}: ${t('world.mana')}/${t('world.stamina')}`, 'error');
+    return;
+  }
+  if (!combat) {
+    startCooldown(skillId, skill.cooldown);
+    onTutorialAction('use_skill', skill.id);
+    socket.emit('skill:activate', { skillId });
     return;
   }
   // Локальный расход и кулдаун (сервер перепроверит)
@@ -2554,7 +2568,7 @@ function useSkill(skillId: string): void {
   audio.pokeCombat();
   emitCombat('skill', skillId);
   // Финишер связки: навык в окне после клика (каким навыком — на выбор
-  // игрока, клавиши 1–4). Связка закрывается: окно не висит за эффектом.
+  // игрока, клавиши 1–8). Связка закрывается: окно не висит за эффектом.
   // Урон — сам навык, как раньше: стадия меняет замах и подпись, а не цифры.
   if (world3d?.getComboStage()) {
     world3d.playFinisherSwing();

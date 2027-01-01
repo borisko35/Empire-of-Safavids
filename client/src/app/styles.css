@@ -531,15 +531,16 @@ input, select { font: inherit; }
   font-size: 14px;
 }
 
-/* Панель навыков */
+/* Панель навыков: восемь слотов 1–8 */
 .skillbar {
   bottom: 14px; left: 50%; transform: translateX(-50%);
-  display: flex; gap: 8px;
+  display: flex; gap: 6px;
+  max-width: 96vw;
 }
 
 .skill {
   position: relative;
-  width: 52px; height: 52px;
+  width: 48px; height: 48px;
   background: var(--panel);
   border: 1.5px solid var(--panel-border);
   border-radius: 10px;
@@ -563,24 +564,52 @@ input, select { font: inherit; }
 .skill .cost { position: absolute; bottom: 2px; right: 5px; font-size: 9px; color: var(--mana); }
 .skill.on-cd .icon { opacity: 0.35; }
 
+.skill-sockets-head {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+}
+.skill-sockets-head .skill-section-title { margin: 0; flex: 1; }
+.skill-sockets-count {
+  font-size: 11px; color: var(--cream-dim); white-space: nowrap;
+}
 .skill-sockets {
-  display: flex; gap: 8px; margin-bottom: 10px; padding: 8px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  margin-bottom: 6px; padding: 8px;
   border: 1px dashed var(--panel-border); border-radius: 10px;
   background: rgba(13, 27, 42, 0.45);
 }
+.skill-hint {
+  font-size: 11px; line-height: 1.35; color: var(--cream-dim);
+  margin: 0 0 8px;
+}
+.skill-profiles { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.skill-profile { display: flex; align-items: center; gap: 4px; }
+.skill-profile .inv-action:first-child { flex: 1; text-align: left; }
+.skill-profile .inv-action { padding: 2px 6px; }
 .skill-socket {
-  width: 46px; height: 46px; border-radius: 9px;
+  height: 62px; border-radius: 9px;
   border: 1.5px dashed var(--gold);
-  display: flex; align-items: center; justify-content: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   color: var(--gold-light); cursor: pointer; position: relative;
   background: rgba(7, 15, 27, 0.6);
   transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  min-width: 0;
+}
+.skill-socket .slot-name {
+  font-size: 9px; line-height: 1.1; text-align: center; color: var(--cream-dim);
+  max-width: 100%; padding: 0 2px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .skill-socket:hover { transform: translateY(-2px); border-color: var(--gold-light); }
 .skill-socket.filled { border-style: solid; background: var(--panel); }
 .skill-socket .key { position: absolute; top: 2px; left: 4px; font-size: 9px; color: var(--cream-dim); }
 .skill-socket .socket-icon { filter: drop-shadow(0 0 6px rgba(245,200,92,0.45)); }
 .skill-socket.empty { opacity: 0.7; } .skill-socket.empty:hover { opacity: 0.9; border-color: rgba(245,200,92,0.5); }
+
+@media (max-width: 640px) {
+  .skillbar { gap: 4px; }
+  .skill { width: 38px; height: 38px; }
+  .skill .cost { font-size: 8px; }
+}
 .skill-socket:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
@@ -1008,6 +1037,8 @@ input, select { font: inherit; }
   border: 1px solid rgba(201, 168, 76, 0.35); cursor: pointer;
 }
 .inv-action:hover { background: rgba(201, 168, 76, 0.3); }
+.inv-action:disabled { opacity: 0.45; cursor: default; }
+.inv-action:disabled:hover { background: rgba(201, 168, 76, 0.15); transform: none; box-shadow: none; }
 
 /* Новые панели: подзаголовки, статус данжа, мини-карта */
 .panel-subhead {
@@ -2751,7 +2782,7 @@ body.cursor-free .panel-toggles button { box-shadow: 0 0 0 2px rgba(245,200,92,0
 .skill-row .inv-action {
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
-.skill-row .inv-action:hover {
+.skill-row .inv-action:hover:not(:disabled) {
   transform: translateY(-1px) scale(1.05);
   box-shadow: 0 4px 12px rgba(245,200,92,0.4);
 }
