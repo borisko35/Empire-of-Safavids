@@ -165,8 +165,9 @@ describe('Репутация: переводы', () => {
     for (const post of POLITICAL_POSTS) {
       expect(politics).toContain(`faction: '${post.faction}'`);
     }
+    // 3 → 8: «Путь шаха» расширил карьеру от сословия до деятеля (§419).
     expect({ постов: POLITICAL_POSTS.length, города: POLITICAL_CITIES.length })
-      .toEqual({ постов: 3, города: 4 });
+      .toEqual({ постов: 8, города: 4 });
     expect(politics).toMatch(/addGoldReward\(characterId, def\.salaryGold\)/);
     expect(politics).toMatch(/addExperience\(characterId, def\.salaryExp\)/);
     // Смена должности не сбрасывает срок жалованья, иначе перестановками

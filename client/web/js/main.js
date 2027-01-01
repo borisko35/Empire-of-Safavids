@@ -145,10 +145,108 @@ function renderFeatures(dict) {
   grid.replaceChildren(frag);
 }
 
+// ── Боевая система, города и «Путь шаха» (§419) ──────────────
+// Свойства названы коротко (ic/tKey/dKey), чтобы не пересекаться с
+// разбором карточек FEATURES в landingFeatures.test.ts.
+const COMBAT = [
+  { ic: 'swords', tKey: 'site.combat_melee_t', dKey: 'site.combat_melee_d' },
+  { ic: 'bolt', tKey: 'site.combat_range_t', dKey: 'site.combat_range_d' },
+  { ic: 'star8', tKey: 'site.combat_skills_t', dKey: 'site.combat_skills_d' },
+  { ic: 'shield', tKey: 'site.combat_defense_t', dKey: 'site.combat_defense_d' },
+  { ic: 'flag', tKey: 'site.combat_pvp_t', dKey: 'site.combat_pvp_d' },
+  { ic: 'crown', tKey: 'site.combat_pve_t', dKey: 'site.combat_pve_d' },
+  { ic: 'user', tKey: 'site.combat_progress_t', dKey: 'site.combat_progress_d' },
+];
+
+const CITIES = [
+  { id: 'tabriz', ic: 'crown' },
+  { id: 'isfahan', ic: 'star8' },
+  { id: 'qazvin', ic: 'shield' },
+];
+
+const PATH_POSTS = ['peasant', 'artisan', 'merchant', 'warrior', 'squad_commander', 'voivode', 'governor', 'statesman'];
+
+function renderCombat(dict) {
+  const grid = document.getElementById('combat-grid');
+  if (!grid) return;
+  const frag = document.createDocumentFragment();
+  for (const item of COMBAT) {
+    const title = pick(dict, item.tKey);
+    if (typeof title !== 'string' || !title) continue;
+    const card = document.createElement('article');
+    card.className = 'combat-card';
+    const fig = document.createElement('div');
+    fig.className = 'combat-icon';
+    fig.innerHTML = icon(item.ic, 24);
+    const name = document.createElement('div');
+    name.className = 'combat-name';
+    name.textContent = title;
+    const desc = document.createElement('p');
+    desc.className = 'combat-desc';
+    desc.textContent = pick(dict, item.dKey) ?? '';
+    card.append(fig, name, desc);
+    frag.append(card);
+  }
+  grid.replaceChildren(frag);
+}
+
+function renderWorld(dict) {
+  const grid = document.getElementById('city-grid');
+  if (!grid) return;
+  const frag = document.createDocumentFragment();
+  for (const c of CITIES) {
+    const title = dict?.site?.[`city_${c.id}_t`];
+    if (typeof title !== 'string' || !title) continue;
+    const card = document.createElement('article');
+    card.className = 'city-card';
+    const head = document.createElement('div');
+    head.className = 'city-head';
+    head.innerHTML = `${icon(c.ic, 24)}<h3>${title}</h3>`;
+    const desc = document.createElement('p');
+    desc.className = 'city-desc';
+    desc.textContent = dict?.site?.[`city_${c.id}_d`] ?? '';
+    const list = document.createElement('ul');
+    list.className = 'city-spots';
+    const spots = String(dict?.site?.[`city_${c.id}_spots`] ?? '').split('|').filter(Boolean);
+    for (const spot of spots) {
+      const li = document.createElement('li');
+      li.textContent = spot;
+      list.append(li);
+    }
+    card.append(head, desc, list);
+    frag.append(card);
+  }
+  grid.replaceChildren(frag);
+}
+
+function renderPath(dict) {
+  const grid = document.getElementById('path-grid');
+  if (!grid) return;
+  const frag = document.createDocumentFragment();
+  PATH_POSTS.forEach((id, idx) => {
+    const name = dict?.politics?.[id];
+    if (!name) return;
+    const li = document.createElement('li');
+    li.className = 'path-step';
+    const num = document.createElement('span');
+    num.className = 'path-num';
+    num.textContent = String(idx + 1);
+    const label = document.createElement('span');
+    label.className = 'path-label';
+    label.textContent = name;
+    li.append(num, label);
+    frag.append(li);
+  });
+  grid.replaceChildren(frag);
+}
+
 document.addEventListener('eos:locale', (e) => {
   renderTimeline(e.detail);
   renderClasses(e.detail);
   renderFeatures(e.detail);
+  renderCombat(e.detail);
+  renderWorld(e.detail);
+  renderPath(e.detail);
   renderStatus().catch(console.error);
   applyWidgetLocale(e.detail);
 });
@@ -210,11 +308,15 @@ async function renderStatus() {
     }
     grid.replaceChildren(frag);
     grid.dataset.total = String(total);
+    const heroOnline = document.getElementById('hero-online');
+    if (heroOnline) heroOnline.textContent = `${total} ${label}`;
   } catch {
     const off = document.createElement('div');
     off.className = 'status-offline';
     off.textContent = '…';
     grid.replaceChildren(off);
+    const heroOnline = document.getElementById('hero-online');
+    if (heroOnline) heroOnline.textContent = '—';
   }
 }
 

@@ -1,15 +1,25 @@
 // ============================================================
-// Политическая карьера — Empire of Safavids (§412)
+// «Путь шаха» — Empire of Safavids (§412, §419)
 // ============================================================
-// Придворный, губернатор города или командующий армией. Должность
-// одна, даётся по уровню и репутации фракции. Раз в 20 часов приносит
-// жалованье: золото через addGoldReward (сезонный множитель — правило
-// проекта), опыт через addExperience.
+// Путь от простого сословия до государственного деятеля. Восемь ступеней:
+// крестьянин или ремесленник, торговец, воин, командир отряда, военачальник,
+// наместник провинции, влиятельный государственный деятель. Ступень одна,
+// даётся по уровню и репутации фракции. Раз в 20 часов приносит жалованье:
+// золото через addGoldReward (сезонный множитель — правило проекта),
+// опыт через addExperience.
 import { DatabaseService } from '../services/DatabaseService';
 import { CharacterService } from '../services/CharacterService';
 import { ReputationService } from '../services/ReputationService';
 
-export type PoliticalPostId = 'courtier' | 'governor' | 'commander';
+export type PoliticalPostId =
+  | 'peasant'
+  | 'artisan'
+  | 'merchant'
+  | 'warrior'
+  | 'squad_commander'
+  | 'voivode'
+  | 'governor'
+  | 'statesman';
 
 export interface PoliticalPostDef {
   id: PoliticalPostId;
@@ -24,9 +34,14 @@ export interface PoliticalPostDef {
 }
 
 export const POLITICAL_POSTS: readonly PoliticalPostDef[] = [
-  { id: 'courtier', title: 'Courtier', titleRu: 'Придворный', minLevel: 10, faction: 'merchants', minRep: 300, salaryGold: 150, salaryExp: 150, needsCity: false },
-  { id: 'governor', title: 'Governor', titleRu: 'Губернатор', minLevel: 25, faction: 'qizilbash', minRep: 300, salaryGold: 300, salaryExp: 300, needsCity: true },
-  { id: 'commander', title: 'Army Commander', titleRu: 'Командующий армией', minLevel: 35, faction: 'qizilbash', minRep: 700, salaryGold: 500, salaryExp: 500, needsCity: false },
+  { id: 'peasant', title: 'Peasant', titleRu: 'Крестьянин', minLevel: 1, faction: 'qizilbash', minRep: 0, salaryGold: 10, salaryExp: 10, needsCity: false },
+  { id: 'artisan', title: 'Artisan', titleRu: 'Ремесленник', minLevel: 1, faction: 'merchants', minRep: 0, salaryGold: 15, salaryExp: 15, needsCity: false },
+  { id: 'merchant', title: 'Merchant', titleRu: 'Торговец', minLevel: 5, faction: 'merchants', minRep: 100, salaryGold: 40, salaryExp: 40, needsCity: false },
+  { id: 'warrior', title: 'Warrior', titleRu: 'Воин', minLevel: 10, faction: 'qizilbash', minRep: 150, salaryGold: 80, salaryExp: 80, needsCity: false },
+  { id: 'squad_commander', title: 'Squad Commander', titleRu: 'Командир отряда', minLevel: 18, faction: 'qizilbash', minRep: 300, salaryGold: 150, salaryExp: 150, needsCity: false },
+  { id: 'voivode', title: 'Army Voivode', titleRu: 'Военачальник', minLevel: 28, faction: 'qizilbash', minRep: 500, salaryGold: 250, salaryExp: 250, needsCity: false },
+  { id: 'governor', title: 'Province Governor', titleRu: 'Наместник провинции', minLevel: 38, faction: 'qizilbash', minRep: 700, salaryGold: 400, salaryExp: 400, needsCity: true },
+  { id: 'statesman', title: 'Statesman', titleRu: 'Государственный деятель', minLevel: 48, faction: 'merchants', minRep: 1000, salaryGold: 650, salaryExp: 650, needsCity: false },
 ];
 
 /** Города, которыми можно управлять. Ключи совпадают с ключами перевода регионов. */

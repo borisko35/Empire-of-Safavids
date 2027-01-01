@@ -4,13 +4,16 @@
    ============================================================ */
 
 :root {
-  --gold: #C9A84C;
-  --gold-light: #F4D26C;
+  /* Новая палитра сайта (§419): золото, тёмно-синий, изумруд. */
+  --gold: #D4AF37;
+  --gold-light: #F2D06B;
+  --emerald: #086F55;
+  --emerald-light: #16A37E;
   --crimson: #8B1A1A;
   --crimson-hot: #BA2A37;
-  --bg: #0D1B2A;
-  --bg-deep: #070F1B;
-  --teal: #2E8B8B;
+  --bg: #101B2D;
+  --bg-deep: #0A1322;
+  --teal: #1D8A6B;
   --cream: #F5F0E8;
   --cream-dim: #c9c3b4;
   --panel: rgba(13, 27, 42, 0.78);
@@ -1306,3 +1309,152 @@ textarea.cms-input { resize: vertical; line-height: 1.5; min-height: 84px; }
   mix-blend-mode: multiply;
   opacity: 0.55;
 }
+
+/* ============================================================
+   §419 Новый дизайн сайта: дворец, воин, меню, города, бой, путь
+   ============================================================ */
+
+/* Верхнее меню: десять пунктов. На широком экране одна строка,
+   на узком — прокручиваемая строка под логотипом. */
+.topbar { flex-wrap: wrap; gap: 10px 18px; padding: 8px 20px; background: rgba(10, 19, 34, 0.9); border-bottom-color: rgba(212, 175, 55, 0.35); }
+.topnav { display: flex; gap: 4px 12px; margin-left: auto; overflow-x: auto; max-width: 100%; scrollbar-width: thin; scrollbar-color: var(--gold) transparent; }
+.topnav-link { white-space: nowrap; font-size: 13px; padding: 6px 2px; }
+.topnav-link .icon { color: var(--gold); opacity: 0.9; }
+.brand { color: var(--gold-light); }
+.brand-name b { color: var(--cream); }
+.lang-btn.active { background: rgba(8, 111, 85, 0.35); color: var(--gold-light); }
+.version-badge { border-color: rgba(212, 175, 55, 0.35); }
+
+/* Герой: анимированный дворец, воин в доспехах, логотип и кнопка */
+.hero {
+  min-height: 100vh;
+  align-items: flex-start;
+  text-align: left;
+  justify-content: center;
+  padding: 150px clamp(20px, 6vw, 84px) 80px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.hero-scene { position: absolute; inset: 0; z-index: -2; overflow: hidden; background: var(--bg-deep); }
+.hero-palace {
+  position: absolute; inset: -4%;
+  background: url('/assets/palace-safavid.png') center 40% / cover no-repeat;
+  animation: palaceDrift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.hero-glow {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 70% at 72% 45%, rgba(212, 175, 55, 0.22), transparent 60%),
+    linear-gradient(90deg, rgba(10, 19, 34, 0.96) 0%, rgba(16, 27, 45, 0.82) 42%, rgba(16, 27, 45, 0.35) 70%, rgba(10, 19, 34, 0.55) 100%),
+    linear-gradient(180deg, rgba(10, 19, 34, 0.55) 0%, transparent 28%, rgba(10, 19, 34, 0.92) 100%);
+}
+.hero-particles {
+  position: absolute; inset: 0; opacity: 0.55;
+  background-image:
+    radial-gradient(2px 2px at 12% 28%, rgba(242, 208, 107, 0.9), transparent),
+    radial-gradient(1.5px 1.5px at 26% 64%, rgba(242, 208, 107, 0.7), transparent),
+    radial-gradient(2px 2px at 44% 18%, rgba(22, 163, 126, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 62% 72%, rgba(242, 208, 107, 0.8), transparent),
+    radial-gradient(2px 2px at 82% 32%, rgba(242, 208, 107, 0.75), transparent);
+  background-size: 100% 100%;
+  animation: embers 9s ease-in-out infinite alternate;
+}
+.hero-warrior {
+  position: absolute; right: clamp(0px, 5vw, 90px); bottom: 0;
+  height: min(86vh, 760px); z-index: -1; pointer-events: none;
+  animation: warriorBreath 6s ease-in-out infinite;
+  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.65));
+  -webkit-mask-image: radial-gradient(ellipse 72% 82% at 50% 46%, #000 52%, transparent 100%);
+  mask-image: radial-gradient(ellipse 72% 82% at 50% 46%, #000 52%, transparent 100%);
+}
+.hero-warrior img { height: 100%; width: auto; display: block; }
+.hero-content { position: relative; z-index: 1; max-width: 640px; }
+.hero-logo { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 18px; }
+.hero-logo-mark { color: var(--gold); filter: drop-shadow(0 0 14px rgba(212, 175, 55, 0.6)); margin-bottom: 6px; }
+.hero-title { font-size: clamp(42px, 6.4vw, 82px); line-height: 1; letter-spacing: 1px; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.85); }
+.hero-logo-sub { margin-top: 8px; font-size: 13px; letter-spacing: 3.5px; text-transform: uppercase; color: var(--gold); }
+.hero-subtitle { margin-top: 18px; max-width: 520px; color: var(--cream); opacity: 0.95; }
+.hero-lore { margin-top: 8px; max-width: 520px; color: var(--gold-light); }
+.hero-actions { margin-top: 30px; justify-content: flex-start; align-items: center; }
+.btn-gold {
+  background: linear-gradient(180deg, #F6DB7A 0%, #D4AF37 55%, #A9861F 100%);
+  border-color: #8A6D18;
+  box-shadow: 0 6px 26px rgba(212, 175, 55, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn-gold:hover { box-shadow: 0 8px 34px rgba(212, 175, 55, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.hero-start {
+  font-family: var(--font-head);
+  font-size: clamp(18px, 2vw, 23px);
+  letter-spacing: 2.5px;
+  padding: 18px 38px;
+  border-radius: 12px;
+  text-transform: uppercase;
+  animation: startPulse 2.8s ease-in-out infinite;
+}
+.hero-status {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 26px;
+  padding: 8px 16px; border-radius: 999px; font-size: 14px; color: var(--cream-dim);
+  background: rgba(10, 19, 34, 0.72); border: 1px solid rgba(212, 175, 55, 0.35);
+  backdrop-filter: blur(6px);
+}
+.hero-status b { color: var(--gold-light); font-weight: 600; }
+.hero-status-dot { width: 9px; height: 9px; border-radius: 50%; background: #6ecf7a; box-shadow: 0 0 10px #6ecf7a; animation: dotPulse 2s ease-in-out infinite; }
+
+@keyframes palaceDrift {
+  0% { transform: scale(1.04) translate3d(-0.6%, 0, 0); }
+  100% { transform: scale(1.12) translate3d(0.8%, -1.2%, 0); }
+}
+@keyframes embers {
+  0% { transform: translate3d(0, 0, 0); opacity: 0.35; }
+  100% { transform: translate3d(0, -14px, 0); opacity: 0.7; }
+}
+@keyframes warriorBreath {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-7px) scale(1.008); }
+}
+@keyframes startPulse {
+  0%, 100% { box-shadow: 0 6px 26px rgba(212, 175, 55, 0.45), 0 0 0 0 rgba(212, 175, 55, 0.35); }
+  50% { box-shadow: 0 10px 36px rgba(212, 175, 55, 0.7), 0 0 0 12px rgba(212, 175, 55, 0); }
+}
+@keyframes dotPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+/* Секции «Об игре», «Игровой мир», «Путь шаха» */
+.subhead { margin-top: 26px; font-family: var(--font-head); font-weight: 400; font-size: 22px; color: var(--gold-light); }
+.world-intro { max-width: 760px; margin: -6px auto 22px; text-align: center; color: var(--cream-dim); font-size: 15.5px; line-height: 1.65; }
+.combat-grid { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.combat-card {
+  background: linear-gradient(160deg, rgba(16, 27, 45, 0.92), rgba(8, 15, 27, 0.9));
+  border: 1px solid rgba(212, 175, 55, 0.28); border-radius: 13px; padding: 16px 15px;
+  transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+.combat-card:hover { transform: translateY(-3px); border-color: var(--gold); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); }
+.combat-icon {
+  width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; color: var(--gold); border: 1px solid rgba(212, 175, 55, 0.55);
+  background: rgba(8, 111, 85, 0.18); margin-bottom: 10px;
+}
+.combat-name { font-family: var(--font-head); font-size: 16px; color: var(--cream); }
+.combat-desc { margin-top: 5px; font-size: 13px; line-height: 1.5; color: var(--cream-dim); }
+
+.city-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.city-card {
+  position: relative; overflow: hidden;
+  background: linear-gradient(165deg, rgba(16, 27, 45, 0.94), rgba(8, 20, 22, 0.92));
+  border: 1px solid rgba(212, 175, 55, 0.32); border-radius: 16px; padding: 22px 20px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+.city-card::before {
+  content: ''; position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: linear-gradient(90deg, var(--gold), var(--emerald-light), var(--gold));
+}
+.city-card:hover { transform: translateY(-4px); border-color: var(--gold); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55); }
+.city-head { display: flex; align-items: center; gap: 10px; color: var(--gold); }
+.city-head h3 { font-family: var(--font-head); font-weight: 400; font-size: 23px; color: var(--gold-light); }
+.city-desc { margin-top: 8px; font-size: 14px; line-height: 1.55; color: var(--cream-dim); }
+.city-spots { margin-top: 12px; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.city-spots li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--cream); }

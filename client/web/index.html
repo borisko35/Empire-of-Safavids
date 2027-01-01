@@ -61,7 +61,8 @@
 
   <link rel="icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/assets/icon-256.png">
-  <link rel="stylesheet" href="/css/main.css?v=3d-e">
+  <link rel="stylesheet" href="/css/main.css?v=419">
+  <link rel="stylesheet" href="/css/redesign.css?v=419">
 </head>
 <body>
   <!-- 3D-parallax фон сайта -->
@@ -78,16 +79,17 @@
       <span class="brand-icon" data-icon="star8" data-icon-size="26"></span>
       <span class="brand-name">Empire of <b>Safavids</b></span>
     </a>
-    <nav class="topnav">
-      <a href="#history" class="topnav-link"><span data-icon="scroll" data-icon-size="16"></span><span data-i18n="menu.history"></span></a>
-      <a href="#classes" class="topnav-link"><span data-icon="shield" data-icon-size="16"></span><span data-i18n="site.classes_title"></span></a>
-      <a href="#rating" class="topnav-link"><span data-icon="crown" data-icon-size="16"></span><span data-i18n="menu.rating"></span></a>
-      <a href="#screenshots" class="topnav-link"><span data-icon="scroll" data-icon-size="16"></span><span data-i18n="site.screenshots_title"></span></a>
-      <a href="#news" class="topnav-link"><span data-icon="scroll" data-icon-size="16"></span><span data-i18n="site.news_title"></span></a>
-  
-      <a href="#faq" class="topnav-link"><span data-icon="scroll" data-icon-size="16"></span><span data-i18n="site.faq_title"></span></a>
-      <a href="/forum.html" class="topnav-link"><span data-icon="shield" data-icon-size="16"></span><span data-i18n="forum.title"></span></a>
-      <a href="/feedback.html" class="topnav-link"><span data-icon="scroll" data-icon-size="16"></span><span data-i18n="feedback.title"></span></a>
+    <nav class="topnav" aria-label="Main menu">
+      <a href="#home" class="topnav-link"><span data-icon="star8" data-icon-size="15"></span><span data-i18n="site.nav_home">Главная</span></a>
+      <a href="#about" class="topnav-link"><span data-icon="scroll" data-icon-size="15"></span><span data-i18n="site.nav_about">Об игре</span></a>
+      <a href="#world" class="topnav-link"><span data-icon="flag" data-icon-size="15"></span><span data-i18n="site.nav_world">Игровой мир</span></a>
+      <a href="#classes" class="topnav-link"><span data-icon="shield" data-icon-size="15"></span><span data-i18n="site.nav_classes">Классы персонажей</span></a>
+      <a href="#news" class="topnav-link"><span data-icon="scroll" data-icon-size="15"></span><span data-i18n="site.nav_news">Новости</span></a>
+      <a href="#rating" class="topnav-link"><span data-icon="crown" data-icon-size="15"></span><span data-i18n="site.nav_rating">Рейтинг игроков</span></a>
+      <a href="#guilds" class="topnav-link"><span data-icon="shield" data-icon-size="15"></span><span data-i18n="site.nav_guilds">Гильдии</span></a>
+      <a href="#shop" class="topnav-link"><span data-icon="coin" data-icon-size="15"></span><span data-i18n="site.nav_shop">Магазин</span></a>
+      <a href="/forum.html" class="topnav-link"><span data-icon="scroll" data-icon-size="15"></span><span data-i18n="site.nav_forum">Форум</span></a>
+      <a href="/game/" class="topnav-link"><span data-icon="user" data-icon-size="15"></span><span data-i18n="site.nav_cabinet">Личный кабинет</span></a>
     </nav>
     <div class="topbar-right">
       <div class="lang-switch" role="group" aria-label="Language">
@@ -104,31 +106,39 @@
   <div id="site-announcement" class="site-announcement hidden"></div>
 
   <main>
-    <!-- Герой: название игры на фоне ночного Исфахана -->
-    <section class="hero">
-      <div class="hero-medal" aria-hidden="true">
-        <img src="/assets/icon-256.png" alt="" width="112" height="112">
+    <!-- Герой: дворец Сефевидов, воин в доспехах, логотип, золотая кнопка и статус сервера -->
+    <section class="hero" id="home">
+      <div class="hero-scene" aria-hidden="true">
+        <div class="hero-palace"></div>
+        <div class="hero-glow"></div>
+        <div class="hero-particles"></div>
       </div>
-      <h1 class="hero-title">Empire of <b>Safavids</b></h1>
-      <p class="hero-subtitle" data-i18n="menu.subtitle"></p>
-      <p class="hero-lore" data-i18n="menu.lore_line"></p>
-      <div class="hero-actions">
-        <a class="btn btn-gold" href="/game/?guest=1" id="play-btn">
-          <span data-icon="play" data-icon-size="20"></span>
-          <span data-i18n="menu.play_now"></span>
-        </a>
-        <a class="btn btn-ghost" href="/game/" id="play-account">
-          <span data-icon="user" data-icon-size="20"></span>
-          <span data-i18n="menu.play_with_account"></span>
-        </a>
-        <a class="btn btn-ghost" href="#history">
-          <span data-icon="scroll" data-icon-size="20"></span>
-          <span data-i18n="menu.history"></span>
-        </a>
-        <a class="btn btn-ghost" href="#rating">
-          <span data-icon="crown" data-icon-size="20"></span>
-          <span data-i18n="menu.rating"></span>
-        </a>
+      <div class="hero-warrior" aria-hidden="true">
+        <img src="/assets/hero-warrior.png" alt="" width="880" height="1184">
+      </div>
+      <div class="hero-content">
+        <div class="hero-logo">
+          <span class="hero-logo-mark" data-icon="star8" data-icon-size="38"></span>
+          <h1 class="hero-title">Empire of <b>Safavids</b></h1>
+          <span class="hero-logo-sub" data-i18n="site.logo_subtitle">Сефевидская империя</span>
+        </div>
+        <p class="hero-subtitle" data-i18n="menu.subtitle"></p>
+        <p class="hero-lore" data-i18n="menu.lore_line"></p>
+        <div class="hero-actions">
+          <a class="btn btn-gold hero-start" href="/game/?guest=1" id="play-btn">
+            <span data-icon="play" data-icon-size="26"></span>
+            <span data-i18n="site.hero_start">НАЧАТЬ ИГРУ</span>
+          </a>
+          <a class="btn btn-ghost" href="/game/" id="play-account">
+            <span data-icon="user" data-icon-size="20"></span>
+            <span data-i18n="menu.play_with_account"></span>
+          </a>
+        </div>
+        <div class="hero-status" id="hero-status" aria-live="polite">
+          <span class="hero-status-dot"></span>
+          <span data-i18n="site.status_title"></span>:
+          <b id="hero-online">…</b>
+        </div>
       </div>
     </section>
 
@@ -165,6 +175,24 @@
       </div>
     </section>
 
+    <!-- Об игре: боевая система -->
+    <section class="section" id="about">
+      <div class="panel">
+        <h2 class="panel-title"><span class="panel-title-icon" data-icon="swords" data-icon-size="22"></span><span data-i18n="site.about_title">Об игре</span></h2>
+        <p class="panel-desc" data-i18n="site.about_desc"></p>
+        <h3 class="subhead" data-i18n="site.combat_title">Боевая система</h3>
+        <p class="panel-desc" data-i18n="site.combat_intro"></p>
+        <div class="combat-grid" id="combat-grid"></div>
+      </div>
+    </section>
+
+    <!-- Игровой мир: города империи -->
+    <section class="section" id="world">
+      <h2 class="section-title"><span data-icon="flag" data-icon-size="22"></span>&nbsp;<span data-i18n="site.world_title">Игровой мир</span></h2>
+      <p class="world-intro" data-i18n="site.world_intro"></p>
+      <div class="city-grid" id="city-grid"></div>
+    </section>
+
     <!-- История Сефевидской империи (фон страницы — ночной Исфахан) -->
     <section class="section" id="history">
       <div class="panel">
@@ -181,6 +209,36 @@
       <h2 class="section-title"><span data-icon="shield" data-icon-size="22"></span>&nbsp;<span data-i18n="site.classes_title"></span></h2>
       <span class="deco deco-classes" aria-hidden="true"></span>
       <div class="class-grid" id="class-grid"></div>
+    </section>
+
+    <!-- Путь шаха: от сословия до государственного деятеля -->
+    <section class="section" id="path">
+      <h2 class="section-title"><span data-icon="crown" data-icon-size="22"></span>&nbsp;<span data-i18n="site.path_title">Путь шаха</span></h2>
+      <p class="world-intro" data-i18n="site.path_subtitle"></p>
+      <ol class="path-grid" id="path-grid"></ol>
+      <p class="path-note" data-i18n="site.path_note"></p>
+    </section>
+
+    <!-- Гильдии -->
+    <section class="section" id="guilds">
+      <div class="panel duo-card">
+        <div>
+          <h2 class="panel-title"><span class="panel-title-icon" data-icon="shield" data-icon-size="22"></span><span data-i18n="site.guilds_title">Гильдии</span></h2>
+          <p class="panel-desc" data-i18n="site.guilds_desc"></p>
+        </div>
+        <a class="btn btn-gold" href="/game/"><span data-icon="play" data-icon-size="18"></span><span data-i18n="site.guilds_btn">Создать гильдию</span></a>
+      </div>
+    </section>
+
+    <!-- Магазин -->
+    <section class="section" id="shop">
+      <div class="panel duo-card">
+        <div>
+          <h2 class="panel-title"><span class="panel-title-icon" data-icon="coin" data-icon-size="22"></span><span data-i18n="site.shop_title">Магазин</span></h2>
+          <p class="panel-desc" data-i18n="site.shop_desc"></p>
+        </div>
+        <a class="btn btn-gold" href="/game/"><span data-icon="coin" data-icon-size="18"></span><span data-i18n="site.shop_btn">Открыть магазин</span></a>
+      </div>
     </section>
 
     <!-- Рейтинг игроков: живой топ-10 -->
