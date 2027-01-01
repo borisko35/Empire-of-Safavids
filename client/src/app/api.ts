@@ -630,6 +630,10 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  bestiary: (characterId: string) =>
+    req<{ discovered: number; total: number; entries: { id: string; nameRu: string; name: string; level: number; type: string; region: string; description: string; kills: number; discovered: boolean }[] }>(
+      `/api/game/bestiary?characterId=${encodeURIComponent(characterId)}`),
+
   dailyLogin: (characterId: string) =>
     req<{ streak: number; nextStreak: number; totalClaims: number; canClaim: boolean; maxStreak: number; rewardGold: number; rewardExp: number }>(
       `/api/game/daily-login?characterId=${encodeURIComponent(characterId)}`),

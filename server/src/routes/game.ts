@@ -23,6 +23,7 @@ import { памятьNPC } from '../services/NpcMemoryService';
 import { наследие } from '../systems/StoryLegacy';
 import { приглашения } from '../systems/PromoReferrals';
 import { ежедневныйВход } from '../systems/DailyLogin';
+import { бестиарий } from '../systems/Bestiary';
 import { QUESTS_DATABASE, getAvailableQuests } from '../data/quests';
 import { DUNGEONS_DATABASE, getDungeonsByLevel } from '../data/dungeons';
 import { getWorldBosses } from '../data/monsters';
@@ -1684,6 +1685,19 @@ gameRouter.post('/archery/start', secureMiddleware, requireCharacterOwnership(),
     const result = await стрельбище.start(String(req.body?.characterId ?? ''));
     if (!result.ok) return res.status(400).json({ error: result.code });
     return res.json({ success: true, endsAt: result.endsAt, targets: result.targets });
+  })
+);
+
+// GET /api/game/bestiary — журнал охотника (§425)
+gameRouter.get('/bestiary', secureMiddleware,
+  asyncHandler(async (req: Request, res: Response) => {
+    const characterId = String(req.query.characterId ?? '');
+    if (!characterId) return res.status(400).json({ error: 'characterId is required' });
+    const свой = await characterService.getCharacterById(characterId).catch(() => null);
+    if (!свой || свой.userId !== req.userId) {
+      return res.status(403).json({ error: 'Character does not belong to you' });
+    }
+    return res.json(await бестиарий.list(characterId));
   })
 );
 

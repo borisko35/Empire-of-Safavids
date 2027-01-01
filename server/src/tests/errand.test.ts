@@ -36,6 +36,7 @@ import { NPC_DYNAMIC_PROFILES } from '../data/npcDynamicProfiles';
 import { LEGACY_TITLE_RU, LEGACY_GOLD, LEGACY_EXP, LEGACY_REQUIRED_CONSEQUENCES } from '../systems/StoryLegacy';
 import { promoCodeFor, normalizePromoCode, PROMO_NEWCOMER_MAX_LEVEL, PROMO_INVITER_GOLD, PROMO_REDEEMER_GOLD } from '../systems/PromoReferrals';
 import { LOGIN_STREAK_MAX, LOGIN_REWARDS, loginRewardFor } from '../systems/DailyLogin';
+import { BESTIARY_FIRST_KILL_EXP } from '../systems/Bestiary';
 
 const корень = join(__dirname, '..', '..', '..');
 const читать = (p: string): string => readFileSync(join(корень, p), 'utf-8');
@@ -170,6 +171,28 @@ describe('Маршруты и клиент', () => {
     // Обе ветки «поручения нет» (новичок и снятый устаревший шаблон) зовут его.
     must(сервис.split('await this.предложение(characterId)').length - 1 === 2,
       'не обе ветки пустого статуса показывают предложение');
+  });
+});
+
+describe('Бестиарий — журнал охотника (§425)', () => {
+  it('первое убийство вида даёт опыт, вид есть в мире', () => {
+    expect(BESTIARY_FIRST_KILL_EXP).toBeGreaterThan(0);
+    const src = читать('server/src/systems/Bestiary.ts');
+    const socket = читать('server/src/socket/GameSocketHandler.ts');
+    const routes = читать('server/src/routes/game.ts');
+    const panel = читать('client/src/app/panels.ts');
+    const apiSrc = читать('client/src/app/api.ts');
+    const migration = читать('database/migrations/095_bestiary.sql');
+    must(/if \(!MONSTERS_DATABASE\[monsterId\]\) return false/.test(src), 'журнал принимает вид не из мира');
+    must(/ON CONFLICT \(character_id, monster_id\) DO UPDATE/.test(src), 'повторное убийство не копит счётчик');
+    must(/addExperience\(characterId, BESTIARY_FIRST_KILL_EXP\)/.test(src), 'опыт за первый вид не выдаётся');
+    must(/бестиарий\.recordKill\(attacker\.id, def\.id\)/.test(socket), 'убийство не пишется в журнал');
+    must(/gameRouter\.get\('\/bestiary'/.test(routes), 'нет маршрута журнала');
+    must(/api\.bestiary\(characterId\)/.test(panel), 'раздел не читает журнал');
+    must(/renderBestiary\(box, charId\)/.test(panel), 'раздел не вызван в панели задач');
+    must(/bestiary: \(characterId: string/.test(apiSrc), 'клиент не зовёт журнал');
+    must(/CREATE TABLE IF NOT EXISTS bestiary_kills/.test(migration), 'нет таблицы журнала');
+    expect(Object.keys(MONSTERS_DATABASE).length).toBeGreaterThan(0);
   });
 });
 

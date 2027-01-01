@@ -53,6 +53,7 @@ import { recordBossHit, emptyBossMemory } from '../systems/BossAdaptation';
 import { турниры } from '../systems/TournamentService';
 import { осада } from '../systems/SiegeOnboarding';
 import { стрельбище } from '../systems/ArcheryContest';
+import { бестиарий } from '../systems/Bestiary';
 import { SiegeSystem } from '../systems/SiegeSystem';
 import { TerritoryBonuses } from '../systems/TerritoryBonuses';
 import { PartySystem } from '../systems/PartySystem';
@@ -2883,6 +2884,9 @@ private territory = TerritoryBonuses.getInstance();
     }
     const gold = золото;
     await this.characterService.addGoldReward(attacker.id, gold).catch(() => {});
+    await бестиарий.recordKill(attacker.id, def.id).catch((e: unknown) => {
+      logger.debug('Bestiary record failed:', e);
+    });
 
     const loot: { itemId: string; nameRu: string; qty: number }[] = [];
     for (const entry of def.lootTable) {

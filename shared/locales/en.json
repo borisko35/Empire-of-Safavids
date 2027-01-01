@@ -1472,6 +1472,14 @@
     "salary_info": "Salary: {gold} gold · {exp} exp",
     "need": "Requires: level {level}, {faction} {rep}"
   },
+  "bestiary": {
+    "level": "Lv. {n}",
+    "title": "Bestiary",
+    "intro": "Species discovered: {n} of {total}",
+    "discovered": "Wins: {n}",
+    "locked": "Not met yet",
+    "empty": "Nobody met yet. The first kill opens an entry."
+  },
   "login_streak": {
     "title": "Daily Login",
     "intro": "Log in every day and claim a reward. The streak grows up to 7 days, a missed day resets it.",

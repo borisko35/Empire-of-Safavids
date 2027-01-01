@@ -1472,6 +1472,14 @@
     "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
     "need": "Tələb: {level} səv., {faction} {rep}"
   },
+  "bestiary": {
+    "level": "Səv. {n}",
+    "title": "Bestiari",
+    "intro": "Açılmış növlər: {total} növdən {n}",
+    "discovered": "Qələbələr: {n}",
+    "locked": "Hələ rast gəlinməyib",
+    "empty": "Hələ heç kimsə ilə rastlaşmamısan. İlk öldürmə qeydi açacaq."
+  },
   "login_streak": {
     "title": "Gündəlik giriş",
     "intro": "Hər gün daxil ol və mükafatı götür. Seriya 7 günə qədər artır, buraxılan gün onu sıfırlayır.",

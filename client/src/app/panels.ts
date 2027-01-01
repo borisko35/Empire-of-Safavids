@@ -2744,6 +2744,8 @@ async function loadTasks(): Promise<void> {
         box.append(заметка);
       }
     } catch { /* наблюдение не обязано доезжать */ }
+    // Бестиарий — журнал охотника (§425)
+    try { await renderBestiary(box, charId); } catch { /* журнал не обязан доезжать */ }
     // Ежедневный вход и серия дней (§424)
     try { await renderLoginStreak(box, charId); } catch { /* вход не обязан доезжать */ }
     // Приглашение друга по промо-коду (§423)
@@ -2785,6 +2787,38 @@ async function loadTasks(): Promise<void> {
       box.append(row);
     }
   } catch { box.innerHTML = `<div class="lb-empty">${t('tasks.unavailable')}</div>`; }
+}
+
+// ── Бестиарий — журнал охотника (§425) ─────────────────────
+
+async function renderBestiary(box: HTMLElement, characterId: string): Promise<void> {
+  const data = await api.bestiary(characterId);
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('bestiary.title');
+  box.append(head);
+
+  const intro = document.createElement('div');
+  intro.className = 'lb-empty';
+  intro.textContent = t('bestiary.intro')
+    .replace('{n}', String(data.discovered)).replace('{total}', String(data.total));
+  box.append(intro);
+
+  const found = data.entries.filter((e) => e.discovered);
+  if (found.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'lb-empty';
+    empty.textContent = t('bestiary.empty');
+    box.append(empty);
+    return;
+  }
+  for (const e of found) {
+    const row = document.createElement('div');
+    row.className = 'friend-entry';
+    row.innerHTML = `<span class="friend-name">${e.nameRu} · ${t('bestiary.level').replace('{n}', String(e.level))}</span>` +
+      `<span class="friend-info">${t('bestiary.discovered').replace('{n}', String(e.kills))}</span>`;
+    box.append(row);
+  }
 }
 
 // ── Ежедневный вход и серия дней (§424) ────────────────────
