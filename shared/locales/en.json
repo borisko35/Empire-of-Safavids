@@ -1401,6 +1401,22 @@
     "event_completed": "Event complete: {name}",
     "event_failed": "Event faded: {name}"
   },
+  "politics": {
+    "title": "Political career",
+    "post": "Office",
+    "none": "You do not serve the empire yet",
+    "courtier": "Courtier",
+    "governor": "Governor",
+    "commander": "Army Commander",
+    "appoint": "Appoint",
+    "appointed": "Appointment done",
+    "appoint_failed": "Appointment failed",
+    "salary": "Collect salary",
+    "salary_wait": "Salary will be ready later",
+    "salary_claimed": "+{gold} gold · +{exp} exp",
+    "salary_info": "Salary: {gold} gold · {exp} exp",
+    "need": "Requires: level {level}, {faction} {rep}"
+  },
   "craft": {
     "blacksmithing": "Blacksmithing",
     "tailoring": "Tailoring",

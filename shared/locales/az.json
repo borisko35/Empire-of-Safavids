@@ -1401,6 +1401,22 @@
     "event_completed": "Hadisə tamamlandı: {name}",
     "event_failed": "Hadisə söndü: {name}"
   },
+  "politics": {
+    "title": "Siyasi karyera",
+    "post": "Vəzifə",
+    "none": "Sən hələ imperiyaya xidmət etmirsən",
+    "courtier": "Saray adamı",
+    "governor": "Vali",
+    "commander": "Ordu komandanı",
+    "appoint": "Təyin et",
+    "appointed": "Təyinat baş tutdu",
+    "appoint_failed": "Təyinat alınmadı",
+    "salary": "Maaşı götür",
+    "salary_wait": "Maaş sonra hazır olacaq",
+    "salary_claimed": "+{gold} qızıl · +{exp} təcrübə",
+    "salary_info": "Maaş: {gold} qızıl · {exp} təcrübə",
+    "need": "Tələb: {level} səv., {faction} {rep}"
+  },
   "craft": {
     "blacksmithing": "Dəmirçılıq",
     "tailoring": "Təzəcəlik",

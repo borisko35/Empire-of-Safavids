@@ -595,6 +595,25 @@ export const api = {
       method: 'POST', body: JSON.stringify({ characterId }),
     }),
 
+  politics: (characterId: string) =>
+    req<{
+      post: { id: string; title: string; titleRu: string; city: string | null; salaryGold: number; salaryExp: number } | null;
+      posts: { id: string; title: string; titleRu: string; minLevel: number; faction: string; minRep: number; salaryGold: number; salaryExp: number; needsCity: boolean; eligible: boolean; reason: string | null }[];
+      cities: string[];
+      salaryReady: boolean;
+      nextSalaryAt: number | null;
+    }>(`/api/game/politics?characterId=${encodeURIComponent(characterId)}`),
+
+  politicsAppoint: (characterId: string, post: string, city?: string) =>
+    req<{ success: boolean }>('/api/game/politics/appoint', {
+      method: 'POST', body: JSON.stringify({ characterId, post, city }),
+    }),
+
+  politicsSalary: (characterId: string) =>
+    req<{ success: boolean; gold: number; exp: number }>('/api/game/politics/salary', {
+      method: 'POST', body: JSON.stringify({ characterId }),
+    }),
+
   observations: (characterId: string) =>
     req<{ top: string | null; counts: Record<string, number> }>(`/api/game/observations?characterId=${encodeURIComponent(characterId)}`),
 

@@ -1401,6 +1401,22 @@
     "event_completed": "Событие завершено: {name}",
     "event_failed": "Событие угасло: {name}"
   },
+  "politics": {
+    "title": "Политическая карьера",
+    "post": "Должность",
+    "none": "Ты пока не на службе у империи",
+    "courtier": "Придворный",
+    "governor": "Губернатор",
+    "commander": "Командующий армией",
+    "appoint": "Назначить",
+    "appointed": "Назначение состоялось",
+    "appoint_failed": "Назначение не удалось",
+    "salary": "Получить жалованье",
+    "salary_wait": "Жалованье будет позже",
+    "salary_claimed": "+{gold} золота · +{exp} опыта",
+    "salary_info": "Жалованье: {gold} золота · {exp} опыта",
+    "need": "Нужно: {level} ур., {faction} {rep}"
+  },
   "craft": {
     "blacksmithing": "Кузнечное дело",
     "tailoring": "Ткачество",

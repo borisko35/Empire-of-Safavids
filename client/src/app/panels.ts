@@ -3759,8 +3759,99 @@ async function loadReputation(): Promise<void> {
     hint.className = 'rep-hint';
     hint.textContent = t('reputation.hint');
     box.append(hint);
+
+    await renderPolitics(box, characterId);
   } catch {
     box.innerHTML = `<div class="lb-empty">${t('reputation.unavailable')}</div>`;
+  }
+}
+
+/** Политическая карьера в панели репутации (§412) */
+async function renderPolitics(box: HTMLElement, characterId: string): Promise<void> {
+  let data: Awaited<ReturnType<typeof api.politics>>;
+  try {
+    data = await api.politics(characterId);
+  } catch {
+    return;
+  }
+  const head = document.createElement('div');
+  head.className = 'panel-subhead';
+  head.textContent = t('politics.title');
+  box.append(head);
+
+  const current = document.createElement('div');
+  current.className = 'rep-row';
+  if (data.post) {
+    const place = data.post.city ? ` — ${t(`regions.${data.post.city}`)}` : '';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'region-travel';
+    btn.textContent = t('politics.salary');
+    btn.disabled = !data.salaryReady;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const r = await api.politicsSalary(characterId);
+        toast(t('politics.salary_claimed').replace('{gold}', String(r.gold)).replace('{exp}', String(r.exp)), 'success');
+        await loadReputation();
+        refreshBars();
+      } catch {
+        toast(t('politics.salary_wait'), 'info');
+        btn.disabled = false;
+      }
+    };
+    current.innerHTML = `<span class="friend-name">${t('politics.post')}: ${t(`politics.${data.post.id}`)}${place}</span>` +
+      `<span class="friend-info">${t('politics.salary_info').replace('{gold}', String(data.post.salaryGold)).replace('{exp}', String(data.post.salaryExp))}</span>`;
+    current.append(btn);
+  } else {
+    current.innerHTML = `<span class="friend-info">${t('politics.none')}</span>`;
+  }
+  box.append(current);
+
+  for (const p of data.posts) {
+    const row = document.createElement('div');
+    row.className = 'rep-row';
+    const faction = (() => { const k = `reputation.faction.${p.faction}`; const v = t(k); return v === k ? p.faction : v; })();
+    const req = t('politics.need')
+      .replace('{level}', String(p.minLevel))
+      .replace('{faction}', faction)
+      .replace('{rep}', String(p.minRep));
+    row.innerHTML = `<span class="friend-name">${t(`politics.${p.id}`)}</span>` +
+      `<span class="friend-info">${req} · ${t('politics.salary_info').replace('{gold}', String(p.salaryGold)).replace('{exp}', String(p.salaryExp))}</span>`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'region-travel';
+    btn.textContent = t('politics.appoint');
+    btn.disabled = !p.eligible;
+    btn.onclick = async () => {
+      let city: string | undefined;
+      if (p.needsCity) {
+        const select = row.querySelector('select');
+        city = select?.value;
+      }
+      btn.disabled = true;
+      try {
+        await api.politicsAppoint(characterId, p.id, city);
+        toast(t('politics.appointed'), 'success');
+        await loadReputation();
+      } catch {
+        toast(t('politics.appoint_failed'), 'error');
+        btn.disabled = false;
+      }
+    };
+    row.append(btn);
+    if (p.needsCity) {
+      const select = document.createElement('select');
+      select.className = 'region-travel';
+      for (const c of data.cities) {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = t(`regions.${c}`);
+        select.append(opt);
+      }
+      row.append(select);
+    }
+    box.append(row);
   }
 }
 

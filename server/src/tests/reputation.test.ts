@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripComments } from './helpers/stripCode';
+import { POLITICAL_POSTS, POLITICAL_CITIES } from '../systems/PoliticalCareer';
 
 const repoRoot = join(__dirname, '..', '..', '..');
 const read = (p: string): string => readFileSync(join(repoRoot, p), 'utf-8');
@@ -154,6 +155,32 @@ describe('Репутация: переводы', () => {
     const sets = LOCALES.map(l => paths((locale(l) as Dict).reputation as Dict).sort());
     expect({ одинаковы: sets.every(s => s.join('|') === sets[0].join('|')), ключей: sets[0].length })
       .toEqual({ одинаковы: true, ключей: expect.any(Number) });
+  });
+
+  it('на каждую фракцию есть название и на каждый ранг — название', () => {
+    // §412: политическая карьера опирается на те же фракции
+    const politics = stripComments(read('server/src/systems/PoliticalCareer.ts'));
+    const gameRoutes = stripComments(read('server/src/routes/game.ts'));
+    const migration = stripComments(read('database/migrations/085_character_politics.sql'));
+    for (const post of POLITICAL_POSTS) {
+      expect(politics).toContain(`faction: '${post.faction}'`);
+    }
+    expect({ постов: POLITICAL_POSTS.length, города: POLITICAL_CITIES.length })
+      .toEqual({ постов: 3, города: 4 });
+    expect(politics).toMatch(/addGoldReward\(characterId, def\.salaryGold\)/);
+    expect(politics).toMatch(/addExperience\(characterId, def\.salaryExp\)/);
+    expect(migration).toMatch(/CREATE TABLE IF NOT EXISTS character_politics/);
+    expect(gameRoutes).toMatch(/gameRouter\.get\('\/politics'/);
+    expect(gameRoutes).toMatch(/gameRouter\.post\('\/politics\/appoint'/);
+    expect(gameRoutes).toMatch(/gameRouter\.post\('\/politics\/salary'/);
+    expect(clientApi).toMatch(/politicsAppoint:/);
+    expect(clientApi).toMatch(/politicsSalary:/);
+    expect(clientPanel).toMatch(/api\.politics\(characterId\)/);
+    expect(clientPanel).toMatch(/renderPolitics\(box, characterId\)/);
+    for (const lang of LOCALES) {
+      const pol = (locale(lang) as Dict).politics as Dict | undefined;
+      expect({ lang, есть: !!pol }).toEqual({ lang, есть: true });
+    }
   });
 
   it('на каждую фракцию есть название и на каждый ранг — название', () => {
