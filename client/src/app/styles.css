@@ -2228,6 +2228,10 @@ input, select { font: inherit; }
 .settings-row input[type="range"] {
   width: 120px; accent-color: var(--gold);
 }
+.settings-row input[type="range"]:disabled,
+.settings-row input[type="range"].muted {
+  opacity: 0.4; cursor: not-allowed;
+}
 .settings-row select {
   padding: 4px 8px; border-radius: 6px;
   border: 1px solid rgba(201, 168, 76, 0.3);

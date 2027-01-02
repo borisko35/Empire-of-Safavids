@@ -2248,9 +2248,16 @@ function wireSettings(): void {
     gfxBox?.querySelectorAll('button').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-level') === s.graphics);
     });
-    if (music) music.value = String(s.music);
-    if (sfx) sfx.value = String(s.sfx);
+    if (music) {
+      music.value = String(s.music);
+      music.disabled = audio.muted;
+    }
+    if (sfx) {
+      sfx.value = String(s.sfx);
+      sfx.disabled = audio.muted;
+    }
     if (mute) mute.checked = audio.muted;
+    syncMuteDim();
     if (lang) lang.value = detectLocale();
     if (hints) hints.checked = s.hints;
     if (minimap) minimap.checked = s.minimap;
@@ -2300,6 +2307,12 @@ function wireSettings(): void {
     audio.setMuted(mute.checked);
     paint();
   });
+  // Визуально приглушаем ползунки громкости при выключенном звуке
+  const syncMuteDim = (): void => {
+    const muted = audio.muted;
+    music?.classList.toggle('muted', muted);
+    sfx?.classList.toggle('muted', muted);
+  };
 
   // ── Язык: словарь перезагружается и переподставляет все data-i18n ──
   lang?.addEventListener('change', () => {
