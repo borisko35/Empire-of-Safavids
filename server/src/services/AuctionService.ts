@@ -43,9 +43,25 @@ export interface ShopItem {
 }
 
 // Товары NPC-магазинов по регионам
-export const NPC_SHOPS: Record<string, { nameRu: string; items: ShopItem[] }> = {
+export interface NpcShop {
+  nameRu: string;
+  items: ShopItem[];
+  /** Часы работы лавки: from..to (0-23). Если не задано — лавка работает всегда. from > to означает работу через полночь. */
+  openHours?: { from: number; to: number };
+}
+
+/** Открыта ли лавка в данный час. Без openHours — всегда открыта. */
+export function isShopOpen(openHours: { from: number; to: number } | undefined, hour: number): boolean {
+  if (!openHours) return true;
+  const { from, to } = openHours;
+  if (from <= to) return hour >= from && hour < to;
+  return hour >= from || hour < to;
+}
+
+export const NPC_SHOPS: Record<string, NpcShop> = {
   'shop_tabriz_general': {
     nameRu: 'Общий Магазин Тебриза',
+    openHours: { from: 6, to: 22 },
     items: [
       { itemId: 'con_health_potion_s', price: 15, currency: 'gold' },
       { itemId: 'con_stamina_food', price: 20, currency: 'gold' },
@@ -56,6 +72,7 @@ export const NPC_SHOPS: Record<string, { nameRu: string; items: ShopItem[] }> = 
   },
   'shop_isfahan_bazaar': {
     nameRu: 'Базар Исфахана',
+    openHours: { from: 7, to: 23 },
     items: [
       { itemId: 'con_health_potion_m', price: 60, currency: 'gold' },
       { itemId: 'con_mana_potion', price: 45, currency: 'gold' },
@@ -72,6 +89,7 @@ export const NPC_SHOPS: Record<string, { nameRu: string; items: ShopItem[] }> = 
   },
   'shop_khorasan_rare': {
     nameRu: 'Лавка Редкостей Хорасана',
+    openHours: { from: 8, to: 20 },
     items: [
       { itemId: 'mat_turquoise', price: 400, currency: 'gold' },
       { itemId: 'mat_dragon_scale', price: 60000, currency: 'gold', minLevel: 70 },
@@ -86,6 +104,7 @@ export const NPC_SHOPS: Record<string, { nameRu: string; items: ShopItem[] }> = 
   // «Сбор Трав» было невозможно пройти в принципе.
   'shop_shiraz_scribe': {
     nameRu: 'Писальский ряд Шираза',
+    openHours: { from: 7, to: 21 },
     items: [
       { itemId: 'qst_hafiz_scroll', price: 250, currency: 'gold' },
       { itemId: 'mat_rose_petals', price: 90, currency: 'gold' },
@@ -101,6 +120,7 @@ export const NPC_SHOPS: Record<string, { nameRu: string; items: ShopItem[] }> = 
   },
   'shop_silver_goods': {
     nameRu: 'Серебряная лавка',
+    openHours: { from: 6, to: 22 },
     items: [
       { itemId: 'con_health_potion_s', price: 5, currency: 'silver' },
       { itemId: 'con_stamina_food', price: 7, currency: 'silver' },
@@ -113,6 +133,7 @@ export const NPC_SHOPS: Record<string, { nameRu: string; items: ShopItem[] }> = 
   },
   'shop_isfahan_stable': {
     nameRu: 'Конюшня Исфахана',
+    openHours: { from: 8, to: 19 },
     items: [
       { itemId: 'mount_arabian_horse', price: 5000, currency: 'gold', minLevel: 1 },
       { itemId: 'mount_bactrian_camel', price: 8000, currency: 'gold', minLevel: 10 },
@@ -127,6 +148,7 @@ export const NPC_SHOPS: Record<string, { nameRu: string; items: ShopItem[] }> = 
   // Притирка: рыбаки сдают улов и берут приманку
   'shop_isfahan_fishmonger': {
     nameRu: 'Притирка Исфахана',
+    openHours: { from: 5, to: 19 },
     items: [
       { itemId: 'bait_worm', price: 3, currency: 'gold' },
       { itemId: 'fish_sprat', price: 9, currency: 'gold' },

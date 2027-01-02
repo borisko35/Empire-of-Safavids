@@ -873,7 +873,7 @@ export async function loadShop(): Promise<void> {
       const head = document.createElement('div');
       head.className = 'panel-subhead';
       // Название магазина — из словаря (shop.<id>), nameRu из данных — откат.
-      head.textContent = tOr(`shop.${shop.id}`, shop.nameRu);
+      head.textContent = tOr(`shop.${shop.id}`, shop.nameRu) + (shop.open === false ? ' — закрыто' : '');
       box.append(head);
       for (const item of shop.items) {
         const cur2 = (item.currency === 'premium' ? 'azens' : item.currency) as 'gold' | 'azens' | 'silver' | 'syrian';
@@ -888,7 +888,7 @@ export async function loadShop(): Promise<void> {
         price.className = 'inv-qty';
         price.textContent = cur2 === 'azens' ? `AZENS ${item.price}` : cur2 === 'silver' ? `SILVER ${item.price}` : cur2 === 'syrian' ? `SYRIAN ${item.price}` : `gold ${item.price}`;
         row.append(label, price);
-        row.append(actionButton(t('panels.buy'), async () => {
+        const buyBtn = actionButton(t('panels.buy'), async () => {
           const res = await api.shopBuy(shop.id, cid(), item.itemId, cur2);
           if (session.character) {
             if (typeof res.gold === 'number') session.character.gold = res.gold;
@@ -901,7 +901,9 @@ export async function loadShop(): Promise<void> {
           onTutorialAction('buy_item', item.itemId);
           toast(t('panels.bought'), 'success');
           await loadShop();
-        }));
+        });
+        buyBtn.disabled = shop.open === false;
+        row.append(buyBtn);
         box.append(row);
       }
     }

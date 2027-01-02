@@ -8,7 +8,7 @@ import { ChatModerationService } from '../services/ChatModerationService';
 import { startPvpArena } from '../systems/PvpArenaFlow';
 import { pvpArena } from '../systems/PvpArenaService';
 import { GuildService } from '../services/GuildService';
-import { NPC_SHOPS } from '../services/AuctionService';
+import { NPC_SHOPS, isShopOpen } from '../services/AuctionService';
 import { ReputationService } from '../services/ReputationService';
 import { наблюдения } from '../systems/PlayerObservations';
 import { поручения } from '../systems/PersonalErrands';
@@ -398,9 +398,13 @@ gameRouter.get('/shops', secureMiddleware, asyncHandler(async (req: Request, res
     }
     множитель = await reputationService.shopPriceMultiplier(characterId);
   }
+  const hour = worldTimeAt(Date.now()).gameHour;
   const shops = Object.entries(NPC_SHOPS).map(([id, shop]) => ({
     id,
     nameRu: shop.nameRu,
+    open: isShopOpen(shop.openHours, hour),
+    openFrom: shop.openHours?.from ?? null,
+    openTo: shop.openHours?.to ?? null,
     items: shop.items.map((item) => ({
       ...item,
       // Округление вниз, как и в оплате: витрина и чек обязаны сойтись.
@@ -431,6 +435,11 @@ gameRouter.post('/shops/:shopId/buy', secureMiddleware, requireCharacterOwnershi
 
     const shop = NPC_SHOPS[req.params.shopId];
     if (!shop) return res.status(404).json({ error: 'Shop not found' });
+
+    // Лавка закрыта по часам работы — покупка невозможна.
+    if (!isShopOpen(shop.openHours, worldTimeAt(Date.now()).gameHour)) {
+      return res.status(403).json({ error: 'shop_closed' });
+    }
 
     const entry = shop.items.find(i => i.itemId === value.itemId);
     if (!entry) return res.status(400).json({ error: 'Item not sold in this shop' });
