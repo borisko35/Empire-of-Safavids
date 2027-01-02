@@ -932,7 +932,14 @@
     "tab_controls": "İdarə",
     "tab_game": "Oyun",
     "tab_account": "Hesab",
-    "currencies": "Valyutalar"
+    "currencies": "Valyutalar",
+    "gfx_resolution": "Render çözünürlüğü",
+    "gfx_shadows": "Kölgə keyfiyyəti",
+    "gfx_draw_distance": "Çəkmə məsafəsi",
+    "gfx_textures": "Tekstura keyfiyyəti",
+    "gfx_particles": "Hisəciklər",
+    "gfx_msaa": "Anti-aliasing",
+    "gfx_fps": "FPS limiti"
   },
   "loading": {
     "entering": "Dünyaya daxil olunur…",

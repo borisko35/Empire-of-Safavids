@@ -519,6 +519,57 @@
             <button type="button" data-level="very-high" data-i18n="settings.gfx_very_high"></button>
             <button type="button" data-level="ultra" data-i18n="settings.gfx_ultra"></button>
           </div>
+          <label class="settings-row">
+            <span data-i18n="settings.gfx_resolution"></span>
+            <input type="range" id="set-gfx-res" min="50" max="100" value="100">
+          </label>
+          <label class="settings-row">
+            <span data-i18n="settings.gfx_shadows"></span>
+            <select id="set-gfx-shadows">
+              <option value="off">Выкл.</option>
+              <option value="low">Низкое</option>
+              <option value="high">Высокое</option>
+            </select>
+          </label>
+          <label class="settings-row">
+            <span data-i18n="settings.gfx_draw_distance"></span>
+            <select id="set-gfx-draw">
+              <option value="near">Близкая</option>
+              <option value="medium">Средняя</option>
+              <option value="far">Дальняя</option>
+            </select>
+          </label>
+          <label class="settings-row">
+            <span data-i18n="settings.gfx_textures"></span>
+            <select id="set-gfx-textures">
+              <option value="low">Низкое</option>
+              <option value="medium">Среднее</option>
+              <option value="high">Высокое</option>
+            </select>
+          </label>
+          <label class="settings-row">
+            <span data-i18n="settings.gfx_particles"></span>
+            <select id="set-gfx-particles">
+              <option value="off">Выкл.</option>
+              <option value="low">Низкие</option>
+              <option value="high">Высокие</option>
+            </select>
+          </label>
+          <label class="settings-row">
+            <span data-i18n="settings.gfx_msaa"></span>
+            <select id="set-gfx-msaa">
+              <option value="off">Выкл.</option>
+              <option value="on">Вкл.</option>
+            </select>
+          </label>
+          <label class="settings-row">
+            <span data-i18n="settings.gfx_fps"></span>
+            <select id="set-gfx-fps">
+              <option value="unlimited">Без ограничения</option>
+              <option value="30">30</option>
+              <option value="60">60</option>
+            </select>
+          </label>
         </div>
 
         <div class="settings-group" data-tab="sound">

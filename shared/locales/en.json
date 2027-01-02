@@ -932,7 +932,14 @@
     "tab_controls": "Controls",
     "tab_game": "Game",
     "tab_account": "Account",
-    "currencies": "Currencies"
+    "currencies": "Currencies",
+    "gfx_resolution": "Render resolution",
+    "gfx_shadows": "Shadow quality",
+    "gfx_draw_distance": "Draw distance",
+    "gfx_textures": "Texture quality",
+    "gfx_particles": "Particles",
+    "gfx_msaa": "Anti-aliasing",
+    "gfx_fps": "FPS limit"
   },
   "loading": {
     "entering": "Entering the world…",

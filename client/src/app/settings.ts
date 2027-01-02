@@ -39,6 +39,14 @@ export interface GameSettings {
   cameraRotationSpeed: number;
   cameraSmoothing: boolean;
   cameraAutoObstacle: boolean;
+  /** Настройки графики */
+  gfxResolution: number; // 50–100%
+  gfxShadows: 'off' | 'low' | 'high';
+  gfxDrawDistance: 'near' | 'medium' | 'far';
+  gfxTextures: 'low' | 'medium' | 'high';
+  gfxParticles: 'off' | 'low' | 'high';
+  gfxMsaa: 'off' | 'on';
+  gfxFpsLimit: 'unlimited' | '30' | '60';
 }
 
 /** Что реально меняет уровень графики в 3D-движке */
@@ -94,6 +102,13 @@ export const DEFAULTS: GameSettings = {
   cameraRotationSpeed: 50,
   cameraSmoothing: true,
   cameraAutoObstacle: true,
+  gfxResolution: 100,
+  gfxShadows: 'high',
+  gfxDrawDistance: 'far',
+  gfxTextures: 'high',
+  gfxParticles: 'high',
+  gfxMsaa: 'on',
+  gfxFpsLimit: '60',
 };
 
 // Заводская графика — АДАПТИВНАЯ, а не один «high» на всех.
@@ -174,6 +189,13 @@ export function getSettings(): GameSettings {
     cameraRotationSpeed: pct(raw.cameraRotationSpeed, DEFAULTS.cameraRotationSpeed),
     cameraSmoothing: typeof raw.cameraSmoothing === 'boolean' ? raw.cameraSmoothing : DEFAULTS.cameraSmoothing,
     cameraAutoObstacle: typeof raw.cameraAutoObstacle === 'boolean' ? raw.cameraAutoObstacle : DEFAULTS.cameraAutoObstacle,
+    gfxResolution: pct(raw.gfxResolution, DEFAULTS.gfxResolution),
+    gfxShadows: (['off','low','high'] as const).includes(raw.gfxShadows as any) ? raw.gfxShadows as any : DEFAULTS.gfxShadows,
+    gfxDrawDistance: (['near','medium','far'] as const).includes(raw.gfxDrawDistance as any) ? raw.gfxDrawDistance as any : DEFAULTS.gfxDrawDistance,
+    gfxTextures: (['low','medium','high'] as const).includes(raw.gfxTextures as any) ? raw.gfxTextures as any : DEFAULTS.gfxTextures,
+    gfxParticles: (['off','low','high'] as const).includes(raw.gfxParticles as any) ? raw.gfxParticles as any : DEFAULTS.gfxParticles,
+    gfxMsaa: (['off','on'] as const).includes(raw.gfxMsaa as any) ? raw.gfxMsaa as any : DEFAULTS.gfxMsaa,
+    gfxFpsLimit: (['unlimited','30','60'] as const).includes(raw.gfxFpsLimit as any) ? raw.gfxFpsLimit as any : DEFAULTS.gfxFpsLimit,
   };
   return cached;
 }

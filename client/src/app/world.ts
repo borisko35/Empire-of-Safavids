@@ -2244,6 +2244,13 @@ function wireSettings(): void {
   const camRot = $('set-cam-rot') as HTMLInputElement;
   const camSmooth = $('set-cam-smooth') as HTMLInputElement;
   const camObstacle = $('set-cam-obstacle') as HTMLInputElement;
+  const gfxRes = $('set-gfx-res') as HTMLInputElement;
+  const gfxShadows = $('set-gfx-shadows') as HTMLSelectElement;
+  const gfxDraw = $('set-gfx-draw') as HTMLSelectElement;
+  const gfxTextures = $('set-gfx-textures') as HTMLSelectElement;
+  const gfxParticles = $('set-gfx-particles') as HTMLSelectElement;
+  const gfxMsaa = $('set-gfx-msaa') as HTMLSelectElement;
+  const gfxFps = $('set-gfx-fps') as HTMLSelectElement;
   const settingsSearch = $('settings-search') as HTMLInputElement;
   const settingsTabs = $('overlay-settings')?.querySelector('.settings-tabs') as HTMLElement | null;
 
@@ -2265,6 +2272,14 @@ function wireSettings(): void {
       sfx.disabled = audio.muted;
     }
     if (mute) mute.checked = audio.muted;
+    // Применить графику
+    if (gfxRes) gfxRes.value = String(s.gfxResolution);
+    if (gfxShadows) gfxShadows.value = s.gfxShadows;
+    if (gfxDraw) gfxDraw.value = s.gfxDrawDistance;
+    if (gfxTextures) gfxTextures.value = s.gfxTextures;
+    if (gfxParticles) gfxParticles.value = s.gfxParticles;
+    if (gfxMsaa) gfxMsaa.value = s.gfxMsaa;
+    if (gfxFps) gfxFps.value = s.gfxFpsLimit;
     syncMuteDim();
     if (lang) lang.value = detectLocale();
     if (hints) hints.checked = s.hints;
@@ -2334,6 +2349,14 @@ function wireSettings(): void {
     audio.setMuted(mute.checked);
     paint();
   });
+  gfxRes?.addEventListener('input', () => updateSettings({ gfxResolution: Number(gfxRes.value) }));
+  gfxShadows?.addEventListener('change', () => updateSettings({ gfxShadows: gfxShadows.value }));
+  gfxDraw?.addEventListener('change', () => updateSettings({ gfxDrawDistance: gfxDraw.value }));
+  gfxTextures?.addEventListener('change', () => updateSettings({ gfxTextures: gfxTextures.value }));
+  gfxParticles?.addEventListener('change', () => updateSettings({ gfxParticles: gfxParticles.value }));
+  gfxMsaa?.addEventListener('change', () => updateSettings({ gfxMsaa: gfxMsaa.value }));
+  gfxFps?.addEventListener('change', () => updateSettings({ gfxFpsLimit: gfxFps.value }));
+
   // Визуально приглушаем ползунки громкости при выключенном звуке
   const syncMuteDim = (): void => {
     const muted = audio.muted;

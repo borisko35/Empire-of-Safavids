@@ -932,7 +932,14 @@
     "tab_controls": "Управление",
     "tab_game": "Игра",
     "tab_account": "Аккаунт",
-    "currencies": "Валюты"
+    "currencies": "Валюты",
+    "gfx_resolution": "Разрешение рендеринга",
+    "gfx_shadows": "Качество теней",
+    "gfx_draw_distance": "Дальность прорисовки",
+    "gfx_textures": "Качество текстур",
+    "gfx_particles": "Частицы",
+    "gfx_msaa": "Сглаживание",
+    "gfx_fps": "Ограничение FPS"
   },
   "loading": {
     "entering": "Вход в мир…",
