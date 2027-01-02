@@ -1592,7 +1592,7 @@
     "stats": "Historical choices made: {n}"
   },
   "siege": {
-    "started": "Alarm! Enemies are at the gates of Tabriz — protect the townsfolk!",
+    "started": "Alarm! Enemies are at the gates of Isfahan — protect the townsfolk!",
     "progress": "Raiders defeated: {kills} of {total}",
     "completed": "The siege is broken! Reward: 300 gold, 300 exp. The main story is open."
   },
@@ -2186,6 +2186,7 @@
   "cutscene": {
     "throne_room": "Throne Room",
     "tabriz_gate": "Tabriz Gate",
+    "isfahan_gate": "Isfahan Gate",
     "caravan_road": "Caravan Road",
     "silk_road_fort": "Silk Road Fort",
     "caucasus_pass": "Caucasus Pass",

@@ -1,16 +1,20 @@
 // ============================================================
-// «Осада Тебриза» — первое сражение новичка (§416)
+// «Осада Исфахана» — первое сражение новичка (§416, §428)
 // ============================================================
-// Новый персонаж (уровень 1–3) при входе в мир оказывается у ворот
-// Тебриза. Командир просит защитить жителей, рядом появляется отряд
-// врагов. За каждого убитого идёт счёт; после пяти побед персонаж
-// получает награду и открывается основная сюжетная линия.
+// Новый персонаж (уровень 1–3) при входе в мир остаётся в столице,
+// в Исфахане: туда его ставит спавн. Командир просит защитить жителей,
+// рядом появляется отряд врагов. За каждого убитого идёт счёт; после
+// пяти побед персонаж получает награду и открывается основная сюжетная
+// линия.
+//
+// БЫЛО (§428): здесь персонажа переносило к воротам Тебриза. Новый герой
+// рождался в Исфахане и тут же оказывался в чужом городе 20-го уровня.
+// Теперь осада идёт там, где герой есть, и координаты персонажа не трогает.
 import { DatabaseService } from '../services/DatabaseService';
 import { CharacterService } from '../services/CharacterService';
 import { QuestService } from '../services/QuestService';
 import { AISystem } from './AISystem';
 import { MONSTERS_DATABASE } from '../data/monsters';
-import { getRegionSpawn } from '../../../shared/constants';
 import { Region } from '../types/game.types';
 import { logger } from '../utils/logger';
 
@@ -18,7 +22,7 @@ export const SIEGE_TOTAL = 5;
 export const SIEGE_MONSTER_ID = 'mob_siege_raider';
 export const SIEGE_REWARD_GOLD = 300;
 export const SIEGE_REWARD_EXP = 300;
-export const SIEGE_TITLE = 'Защитник Тебриза';
+export const SIEGE_TITLE = 'Защитник Исфахана';
 export const SIEGE_QUEST_ID = 'main_001_awakening';
 
 /** Короткая метка: осада идёт только для новых персонажей. */
@@ -50,9 +54,9 @@ export class SiegeOnboarding {
   }
 
   /**
-   * Вызывается при входе в мир. Персонажу без записи об осаде ставит
-   * точку у ворот Тебриза и запускает первую волну. Возвращает true,
-   * если персонаж перенесён к воротам.
+   * Вызывается при входе в мир. Персонажу без записи об осаде заводит
+   * запись и запускает первую волну рядом с ним. Персонажа не переносит:
+   * точка спавна — Исфахан, там и должен оставаться герой.
    */
   async ensureStarted(
     character: { id: string; level: number; region: string; position: { x: number; y: number; z: number } },
@@ -65,29 +69,20 @@ export class SiegeOnboarding {
     ).catch(() => null);
     if (row?.completed_at) return false;
 
-    let moved = false;
     let kills = Number(row?.kills ?? 0);
     const total = Number(row?.total ?? SIEGE_TOTAL);
     if (!row) {
-      const spawn = getRegionSpawn(Region.TABRIZ);
-      const position = { x: spawn.x, y: 0, z: spawn.z - 26 };
-      await this.db.query(
-        "UPDATE characters SET region = 'tabriz', position = $1, zone = NULL, updated_at = NOW() WHERE id = $2",
-        [JSON.stringify(position), character.id],
-      ).catch(() => {});
       await this.db.query(
         `INSERT INTO character_siege (character_id, kills, total, started_at)
          VALUES ($1, 0, $2, NOW())
          ON CONFLICT (character_id) DO NOTHING`,
         [character.id, SIEGE_TOTAL],
       ).catch(() => {});
-      character.region = Region.TABRIZ;
-      character.position = position;
-      moved = true;
       kills = 0;
     }
 
-    if (character.region !== Region.TABRIZ) return moved;
+    // Осада — событие столицы. Герой в другом регионе остаётся там, где он есть.
+    if (character.region !== Region.ISFAHAN) return false;
     const current = this.active.get(character.id);
     if (!current || current.instances.size === 0) {
       const remaining = Math.max(0, total - kills);
@@ -112,7 +107,7 @@ export class SiegeOnboarding {
       this.active.set(character.id, { shardId, instances, kills, total });
       logger.info(`[Siege] ${character.id}: осада начата (${remaining} врагов, ${kills}/${total})`);
     }
-    return moved;
+    return false;
   }
 
   isSiegeInstance(instanceId: string): boolean {
@@ -186,7 +181,7 @@ export class SiegeOnboarding {
     } catch (e) {
       logger.debug('[Siege] основная сюжетная линия уже открыта или недоступна:', e);
     }
-    logger.info(`[Siege] ${characterId}: осада Тебриза отбита, сюжет открыт`);
+    logger.info(`[Siege] ${characterId}: осада Исфахана отбита, сюжет открыт`);
   }
 }
 

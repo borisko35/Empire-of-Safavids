@@ -256,6 +256,12 @@ describe('Монстры, которых видно', () => {
       .map((м) => м[1])
       .filter((с, i, все) => все.indexOf(с) === i);
     const спавнятся = new Set(точкиСпавна().map((т) => т.monsterId));
+    // Осада и стрельбище спавнят своих врагов сами, не через таблицу точек:
+    // берём их id из кода этих систем, чтобы исключение не было ручным списком.
+    for (const путь of ['server/src/systems/ArcheryContest.ts', 'server/src/systems/SiegeOnboarding.ts']) {
+      const код = readFileSync(join(корень, путь), 'utf-8');
+      for (const м of код.matchAll(/export const \w+_ID = '((?:mob|boss)_[a-z_]+)'/g)) спавнятся.add(м[1]);
+    }
     const нигде = объявлены.filter((м) => !спавнятся.has(м));
     must(нигде.length === 0, `объявлены, но не спавнятся: ${нигде.join(', ')}`);
   });

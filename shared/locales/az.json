@@ -1592,7 +1592,7 @@
     "stats": "Edilən tarixi seçimlər: {n}"
   },
   "siege": {
-    "started": "Təhlükə! Düşmənlər Təbriz qapılarındadır — sakinləri qoruyun!",
+    "started": "Təhlükə! Düşmənlər İsfahan qapılarındadır — sakinləri qoruyun!",
     "progress": "Məğlub edilən düşmənlər: {total} nəfərdən {kills}",
     "completed": "Mühasirə dəf edildi! Mükafat: 300 qızıl, 300 təcrübə. Əsas süjet xətti açıldı."
   },
@@ -2186,6 +2186,7 @@
   "cutscene": {
     "throne_room": "Taxt zalı",
     "tabriz_gate": "Təbriz qapısı",
+    "isfahan_gate": "İsfahan qapısı",
     "caravan_road": "Karvan yolu",
     "silk_road_fort": "İpək Yolu qalası",
     "caucasus_pass": "Qafqaz keçidi",

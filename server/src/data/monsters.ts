@@ -419,15 +419,17 @@ export const MONSTERS_DATABASE: Record<string, MonsterDefinition> = {
     expReward: 0,
     goldReward: { min: 0, max: 0 },
     skills: [],
-    lootTable: [],
+    lootTable: [
+      { itemId: 'mat_iron_ore', chance: 0.15, minQty: 1, maxQty: 1 },
+    ],
     region: Region.ISFAHAN,
     respawnTime: 600,
     description: 'Деревянная мишень для соревнования лучников.',
   },
   'mob_siege_raider': {
     id: 'mob_siege_raider',
-    name: 'Tabriz Raider',
-    nameRu: 'Налётчик Тебриза',
+    name: 'Capital Raider',
+    nameRu: 'Налётчик столицы',
     type: 'normal',
     faction: 'bandit',
     level: 1,
@@ -445,10 +447,13 @@ export const MONSTERS_DATABASE: Record<string, MonsterDefinition> = {
     skills: [
       { id: 'raider_strike', name: 'Raider Strike', nameRu: 'Удар Налётчика', damage: 8, cooldown: 4, range: 2, aoe: false },
     ],
-    lootTable: [],
-    region: Region.TABRIZ,
+    lootTable: [
+      { itemId: 'con_health_potion_s', chance: 0.25, minQty: 1, maxQty: 1 },
+      { itemId: 'mat_iron_ore', chance: 0.15, minQty: 1, maxQty: 2 },
+    ],
+    region: Region.ISFAHAN,
     respawnTime: 600,
-    description: 'Слабый враг из первого отряда, напавшего на ворота Тебриза.',
+    description: 'Слабый враг из первого отряда, напавшего на ворота Исфахана.',
   },
   'mob_bandit_warrior': {
     id: 'mob_bandit_warrior',

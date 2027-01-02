@@ -25,6 +25,7 @@ const TYPE_MS = 18;          // скорость печатной машинки
 const BACKDROP_LABELS: Record<string, string> = {
   throne_room: 'cutscene.throne_room',
   tabriz_gate: 'cutscene.tabriz_gate',
+  isfahan_gate: 'cutscene.isfahan_gate',
   caravan_road: 'cutscene.caravan_road',
   silk_road_fort: 'cutscene.silk_road_fort',
   caucasus_pass: 'cutscene.caucasus_pass',

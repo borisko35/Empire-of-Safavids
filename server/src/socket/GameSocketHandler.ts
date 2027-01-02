@@ -994,7 +994,7 @@ private territory = TerritoryBonuses.getInstance();
         }
       }
 
-      // «Осада Тебриза» (§416): первый вход новичка — к воротам Тебриза,
+      // «Осада Исфахана» (§416, §428): первый вход новичка — в столице,
       // где его уже ждёт отряд врагов и командир с просьбой о помощи.
       // Меняем регион и позицию ДО присоединения к комнатам и AUTH_SUCCESS.
       const shardIdОсады = character.serverId && GAME_SERVERS.some(s => s.id === character.serverId)
@@ -2914,7 +2914,7 @@ private territory = TerritoryBonuses.getInstance();
         logger.error('Dynamic world event failed:', e);
       });
     } else if (осада.isSiegeInstance(monsterCtx.instanceId)) {
-      // «Осада Тебриза» (§416): счёт врагов и награда после пятого
+      // «Осада Исфахана» (§416, §428): счёт врагов и награда после пятого
       await осада.onMonsterDefeated(monsterCtx.instanceId, attacker.id).catch((e: unknown) => {
         logger.error('Siege onboarding failed:', e);
       });

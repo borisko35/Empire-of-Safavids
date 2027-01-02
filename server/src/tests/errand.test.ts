@@ -475,7 +475,7 @@ describe('Живая история Сефевидов (§417)', () => {
   });
 });
 
-describe('Осада Тебриза (§416)', () => {
+describe('Осада Исфахана (§416, §428)', () => {
   it('враг осады и награда заданы верно', () => {
     expect(SIEGE_TOTAL).toBe(5);
     expect(MONSTERS_DATABASE[SIEGE_MONSTER_ID]).toBeDefined();
@@ -485,7 +485,7 @@ describe('Осада Тебриза (§416)', () => {
     expect(SIEGE_REWARD_EXP).toBeGreaterThan(0);
   });
 
-  it('первый вход ведёт к воротам Тебриза, а победа открывает сюжет', () => {
+  it('первый вход не уводит из Исфахана, а победа открывает сюжет', () => {
     const src = читать('server/src/systems/SiegeOnboarding.ts');
     const socket = читать('server/src/socket/GameSocketHandler.ts');
     const loop = читать('server/src/systems/GameLoop.ts');
@@ -493,7 +493,9 @@ describe('Осада Тебриза (§416)', () => {
     const client = читать('client/src/app/siege.ts');
     const world = читать('client/src/app/world.ts');
     const apiSrc = читать('client/src/app/api.ts');
-    must(/region = 'tabriz'/.test(src), 'новичка не переносит в Тебриз');
+    must(!/UPDATE characters/.test(src), 'осада снова переносит персонажа из его точки спавна');
+    must(/character\.region !== Region\.ISFAHAN/.test(src), 'осада должна идти только в столице');
+    must(/Осада Исфахана/.test(src), 'осада снова называется осадой Тебриза');
     must(/spawnMonster\(monster, pos, shardId\)/.test(src), 'враги осады не появляются');
     must(/addGoldReward\(characterId, SIEGE_REWARD_GOLD\)/.test(src), 'золото мимо addGoldReward');
     must(/quests\.accept\(characterId, SIEGE_QUEST_ID\)/.test(src), 'сюжетная линия не открывается');
