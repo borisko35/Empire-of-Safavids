@@ -2220,6 +2220,11 @@ input, select { font: inherit; }
   border-radius: 8px; border: 1px solid rgba(201,168,76,0.3);
   background: rgba(7,15,27,0.6); color: var(--cream); font-size: 14px;
 }
+.currency-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; font-size: 14px;
+}
+.currency-icon { font-size: 18px; }
 .settings-card {
   min-width: 500px; max-width: 550px;
   background: linear-gradient(180deg, rgba(7,15,27,0.97) 0%, rgba(15,25,42,0.99) 100%);
