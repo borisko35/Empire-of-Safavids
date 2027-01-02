@@ -2238,6 +2238,12 @@ function wireSettings(): void {
   const minimap = $('set-minimap') as HTMLInputElement;
   const fog = $('set-fog') as HTMLInputElement;
   const autobattle = $('set-autobattle') as HTMLInputElement;
+  const camSens = $('set-cam-sens') as HTMLInputElement;
+  const camInvert = $('set-cam-invert') as HTMLInputElement;
+  const camDist = $('set-cam-dist') as HTMLInputElement;
+  const camRot = $('set-cam-rot') as HTMLInputElement;
+  const camSmooth = $('set-cam-smooth') as HTMLInputElement;
+  const camObstacle = $('set-cam-obstacle') as HTMLInputElement;
 
   // Значения настроек → элементы панели
   const paint = (): void => {
@@ -2263,6 +2269,12 @@ function wireSettings(): void {
     if (minimap) minimap.checked = s.minimap;
     if (fog) fog.checked = s.fog;
     if (autobattle) autobattle.checked = s.autobattle;
+    if (camSens) camSens.value = String(s.cameraSensitivity);
+    if (camInvert) camInvert.checked = s.cameraInvertY;
+    if (camDist) camDist.value = String(s.cameraDistance);
+    if (camRot) camRot.value = String(s.cameraRotationSpeed);
+    if (camSmooth) camSmooth.checked = s.cameraSmoothing;
+    if (camObstacle) camObstacle.checked = s.cameraAutoObstacle;
   };
 
   const open = (): void => {
@@ -2356,6 +2368,13 @@ function wireSettings(): void {
       toast(t('world.autobattle_off'), 'info');
     }
   });
+
+  camSens?.addEventListener('input', () => updateSettings({ cameraSensitivity: Number(camSens.value) }));
+  camInvert?.addEventListener('change', () => updateSettings({ cameraInvertY: camInvert.checked }));
+  camDist?.addEventListener('input', () => updateSettings({ cameraDistance: Number(camDist.value) }));
+  camRot?.addEventListener('input', () => updateSettings({ cameraRotationSpeed: Number(camRot.value) }));
+  camSmooth?.addEventListener('change', () => updateSettings({ cameraSmoothing: camSmooth.checked }));
+  camObstacle?.addEventListener('change', () => updateSettings({ cameraAutoObstacle: camObstacle.checked }));
 
   // Любое изменение настроек: подтянуть активные кнопки и применить в движке
   onSettingsChange(() => {

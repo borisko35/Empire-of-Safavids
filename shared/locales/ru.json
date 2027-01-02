@@ -916,7 +916,14 @@
     "new_name": "Новое имя",
     "change_name": "Сменить имя",
     "gfx_minimum": "Минимальная",
-    "gfx_very_high": "Очень высокая"
+    "gfx_very_high": "Очень высокая",
+    "camera": "Камера",
+    "camera_sensitivity": "Чувствительность мыши",
+    "camera_invert_y": "Инверсия вертикальной оси",
+    "camera_distance": "Расстояние камеры",
+    "camera_rotation": "Скорость вращения",
+    "camera_smoothing": "Сглаживание камеры",
+    "camera_auto_obstacle": "Автоматическое устранение препятствий"
   },
   "loading": {
     "entering": "Вход в мир…",

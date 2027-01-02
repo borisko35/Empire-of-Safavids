@@ -916,7 +916,14 @@
     "new_name": "New name",
     "change_name": "Change name",
     "gfx_minimum": "Minimum",
-    "gfx_very_high": "Very high"
+    "gfx_very_high": "Very high",
+    "camera": "Camera",
+    "camera_sensitivity": "Mouse sensitivity",
+    "camera_invert_y": "Invert vertical axis",
+    "camera_distance": "Camera distance",
+    "camera_rotation": "Rotation speed",
+    "camera_smoothing": "Camera smoothing",
+    "camera_auto_obstacle": "Auto obstacle removal"
   },
   "loading": {
     "entering": "Entering the world…",

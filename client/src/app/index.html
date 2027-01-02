@@ -545,6 +545,34 @@
             <span data-i18n="settings.fog"></span>
             <input type="checkbox" id="set-fog" checked>
           </label>
+
+          <div class="settings-group">
+            <h4 class="settings-legend" data-i18n="settings.camera"></h4>
+            <label class="settings-row">
+              <span data-i18n="settings.camera_sensitivity"></span>
+              <input type="range" id="set-cam-sens" min="0" max="100" value="50">
+            </label>
+            <label class="settings-row">
+              <span data-i18n="settings.camera_invert_y"></span>
+              <input type="checkbox" id="set-cam-invert">
+            </label>
+            <label class="settings-row">
+              <span data-i18n="settings.camera_distance"></span>
+              <input type="range" id="set-cam-dist" min="0" max="100" value="50">
+            </label>
+            <label class="settings-row">
+              <span data-i18n="settings.camera_rotation"></span>
+              <input type="range" id="set-cam-rot" min="0" max="100" value="50">
+            </label>
+            <label class="settings-row">
+              <span data-i18n="settings.camera_smoothing"></span>
+              <input type="checkbox" id="set-cam-smooth" checked>
+            </label>
+            <label class="settings-row">
+              <span data-i18n="settings.camera_auto_obstacle"></span>
+              <input type="checkbox" id="set-cam-obstacle" checked>
+            </label>
+          </div>
           <!-- Автобой. Выключен по умолчанию, и это решение игрока:
                включается один раз и живёт в настройках между сессиями.
                В PvP-зонах автобой сам смолкает, потому что бить там

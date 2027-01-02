@@ -916,7 +916,14 @@
     "new_name": "Yeni ad",
     "change_name": "Adı dəyiş",
     "gfx_minimum": "Minimum",
-    "gfx_very_high": "Çox yüksək"
+    "gfx_very_high": "Çox yüksək",
+    "camera": "Kamera",
+    "camera_sensitivity": "Siçan həssaslığı",
+    "camera_invert_y": "Şaquli oxu tərsinə",
+    "camera_distance": "Kamera məsafəsi",
+    "camera_rotation": "Dönmə sürəti",
+    "camera_smoothing": "Kamera hamarlanması",
+    "camera_auto_obstacle": "Avtomatik maneə aradan qaldırılması"
   },
   "loading": {
     "entering": "Dünyaya daxil olunur…",

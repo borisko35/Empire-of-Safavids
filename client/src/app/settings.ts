@@ -33,6 +33,12 @@ export interface GameSettings {
    * постоянном ряду кнопок, а не спрятан.
    */
   autobattle: boolean;
+  cameraSensitivity: number;
+  cameraInvertY: boolean;
+  cameraDistance: number;
+  cameraRotationSpeed: number;
+  cameraSmoothing: boolean;
+  cameraAutoObstacle: boolean;
 }
 
 /** Что реально меняет уровень графики в 3D-движке */
@@ -82,6 +88,12 @@ const DEFAULTS: GameSettings = {
   minimap: true,
   fog: true,
   autobattle: false,
+  cameraSensitivity: 50,
+  cameraInvertY: false,
+  cameraDistance: 50,
+  cameraRotationSpeed: 50,
+  cameraSmoothing: true,
+  cameraAutoObstacle: true,
 };
 
 // Заводская графика — АДАПТИВНАЯ, а не один «high» на всех.
@@ -156,6 +168,12 @@ export function getSettings(): GameSettings {
     // Читать default тут нельзя: DEFAULT был бы true, и у всех, кто играл до
     // появления автобоя, он включился бы сам при первом же входе.
     autobattle: typeof raw.autobattle === 'boolean' ? raw.autobattle : false,
+    cameraSensitivity: pct(raw.cameraSensitivity, DEFAULTS.cameraSensitivity),
+    cameraInvertY: typeof raw.cameraInvertY === 'boolean' ? raw.cameraInvertY : DEFAULTS.cameraInvertY,
+    cameraDistance: pct(raw.cameraDistance, DEFAULTS.cameraDistance),
+    cameraRotationSpeed: pct(raw.cameraRotationSpeed, DEFAULTS.cameraRotationSpeed),
+    cameraSmoothing: typeof raw.cameraSmoothing === 'boolean' ? raw.cameraSmoothing : DEFAULTS.cameraSmoothing,
+    cameraAutoObstacle: typeof raw.cameraAutoObstacle === 'boolean' ? raw.cameraAutoObstacle : DEFAULTS.cameraAutoObstacle,
   };
   return cached;
 }
