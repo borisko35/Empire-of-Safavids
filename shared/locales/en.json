@@ -508,15 +508,6 @@
     "combat_progress_d": "Levels, stats, skills, equipment and titles.",
     "world_title": "Game World",
     "world_intro": "Three great cities of the empire. Each has its own look, streets and opportunities.",
-    "city_tabriz_t": "Tabriz",
-    "city_tabriz_d": "The ancient capital and heart of trade in the north-west of the empire.",
-    "city_tabriz_spots": "Shah's Palace|Eastern Bazaar|Qizilbash Barracks|Mosques|Craft Workshops",
-    "city_isfahan_t": "Isfahan",
-    "city_isfahan_d": "The shining Safavid capital, a center of power and art.",
-    "city_isfahan_spots": "Shah's Square|Palaces|Trade Quarters|Gardens|Noble Residences",
-    "city_qazvin_t": "Qazvin",
-    "city_qazvin_d": "A military fortress guarding the empire and forging warriors.",
-    "city_qazvin_spots": "Military Fortress|Warrior School|PvP Arena|Guild Halls",
     "path_title": "Path of the Shah",
     "path_subtitle": "Walk the path from a simple estate to an influential statesman.",
     "path_note": "Steps open by level and faction reputation. An appointment gives a title and a salary every 20 hours.",
@@ -1500,8 +1491,7 @@
     "intro": "Species discovered: {n} of {total}",
     "discovered": "Wins: {n}",
     "locked": "Not met yet",
-    "empty": "Nobody met yet. The first kill opens an entry."
-,
+    "empty": "Nobody met yet. The first kill opens an entry.",
     "milestone_title": "Collection rewards",
     "milestone_need": "Discover species: {n}",
     "milestone_reward": "{gold} gold · {exp} exp",
@@ -1692,7 +1682,9 @@
     "mob_harbor_brute": "Harbour Brute",
     "mob_gulf_reef_raider": "Reef Raider",
     "mob_gulf_depth_lurker": "Depth Lurker",
-    "mob_gulf_leviathan_cub": "Gulf Leviathan Cub"
+    "mob_gulf_leviathan_cub": "Gulf Leviathan Cub",
+    "mob_archery_target": "Archery Target",
+    "mob_siege_raider": "Capital Raider"
   },
   "decorations": {
     "trophy_boss": "Boss Trophy",
@@ -1710,7 +1702,8 @@
     "mount_war_elephant": "War Elephant",
     "mount_qizilbash_warhorse": "Qizilbash Warhorse",
     "mount_simurgh_chick": "Young Simurgh",
-    "mount_ghost_ship": "Ghost Ship"
+    "mount_ghost_ship": "Ghost Ship",
+    "mount_hero_steed": "Hero Steed"
   },
   "pet_abilities": {
     "pet_wolf": "Fang Strike",
@@ -1718,7 +1711,8 @@
     "pet_cat": "Healing Purr",
     "pet_snake": "Venom Spit",
     "pet_simurgh_chick": "Flame Breath",
-    "pet_dragon": "Dragon Fire"
+    "pet_dragon": "Dragon Fire",
+    "pet_hero_falcon": "Eye of the Hawk"
   },
   "pet_names": {
     "pet_wolf": "Grey Wolf",
@@ -1726,7 +1720,8 @@
     "pet_cat": "Isfahan Cat",
     "pet_snake": "Royal Cobra",
     "pet_simurgh_chick": "Simurgh Chick",
-    "pet_dragon": "Baby Dragon"
+    "pet_dragon": "Baby Dragon",
+    "pet_hero_falcon": "Imperial Falcon"
   },
   "trade_contracts": {
     "trade_tabriz_isfahan_silk": "Silk for Isfahan",

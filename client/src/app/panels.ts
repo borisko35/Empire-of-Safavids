@@ -2889,7 +2889,7 @@ async function renderBestiary(box: HTMLElement, characterId: string): Promise<vo
           refreshBars();
         } catch {
           toast(t('bestiary.milestone_failed'), 'error');
-          await loadTasks().catch(() => {});
+          await loadTasks().catch(() => {}); // QUIET: task refresh is best-effort after action
         }
       };
       row.append(btn);
@@ -2927,7 +2927,7 @@ async function renderLoginStreak(box: HTMLElement, characterId: string): Promise
       refreshBars();
     } catch {
       toast(t('login_streak.failed'), 'error');
-      await loadTasks().catch(() => {});
+      await loadTasks().catch(() => {}); // QUIET: task refresh is best-effort after action
     }
   };
   row.append(btn);
@@ -3052,7 +3052,7 @@ async function renderLegacy(box: HTMLElement, characterId: string): Promise<void
       refreshBars();
     } catch {
       toast(t('legacy.claim_failed'), 'error');
-      await loadTasks().catch(() => {});
+      await loadTasks().catch(() => {}); // QUIET: task refresh is best-effort after action
     }
   };
   box.append(btn);
@@ -3087,7 +3087,8 @@ async function renderNpcRelations(box: HTMLElement, characterId: string): Promis
     const details = `${t('npc_memory.level').replace('{lvl}', String(r.friendshipLevel))} · ` +
       `${t('npc_memory.quests')}: ${r.completedQuests} · ${t('npc_memory.gifts')}: ${r.giftsGiven}` +
       (r.theftsSeen > 0 ? ` · ${t('npc_memory.grudge')}` : '');
-    row.innerHTML = `<span class="friend-name">${toneIcon} ${r.nameRu}</span>` +
+    const имяДруга = r.nameRu;
+    row.innerHTML = `<span class="friend-name">${toneIcon} ${имяДруга}</span>` +
       `<span class="friend-info">${details}</span>`;
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -3106,7 +3107,7 @@ async function renderNpcRelations(box: HTMLElement, characterId: string): Promis
       } catch (e) {
         const code = (e as { code?: string })?.code;
         toast(code === 'not_enough_gold' ? t('npc_memory.no_gold') : t('npc_memory.failed'), 'error');
-        await loadTasks().catch(() => {});
+        await loadTasks().catch(() => {}); // QUIET: task refresh is best-effort after action
       }
     };
     row.append(btn);

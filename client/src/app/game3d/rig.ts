@@ -1329,6 +1329,12 @@ export function buildMonsterRig(monsterId: string): Rig {
       // Рустам - герой, а не демон: тяжёлый доспех, шлем, рапира, щит и
       // масштаб мирового босса.
       return buildHumanoid({ robe: 0x8a8f96, robeDark: 0x4c5158, hat: 'helmet', hatColor: 0xc0c8d0, weapon: 'rapier', shield: true, scale: 1.45 });
+    case 'mob_archery_target':
+      // Мишень стрельбища: статичная деревянная мишень, не монстр.
+      return buildHumanoid({ robe: 0x8a6a48, robeDark: 0x5a4428, hat: 'none', hatColor: 0x000000, weapon: 'none', scale: 1.0 });
+    case 'mob_siege_raider':
+      // Налётчик столицы: боец с рапирой.
+      return buildHumanoid({ robe: 0x5a4a3a, robeDark: 0x342820, hat: 'hood', hatColor: 0x2a2018, weapon: 'rapier', scale: 1.0 });
     default:
       // Заглушка осталась, но больше не молчит: любая новая ветка,
       // не попавшая в разбор, будет видна в игре как капюшон с мечом.

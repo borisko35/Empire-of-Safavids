@@ -508,15 +508,6 @@
     "combat_progress_d": "Səviyyələr, xüsusiyyətlər, bacarıqlar, avadanlıq və titullar.",
     "world_title": "Oyun dünyası",
     "world_intro": "İmperiyanın üç böyük şəhəri. Hər birinin öz görünüşü, küçələri və imkanları var.",
-    "city_tabriz_t": "Təbriz",
-    "city_tabriz_d": "İmperiyanın şimal-qərbində qədim paytaxt və ticarətin ürəyi.",
-    "city_tabriz_spots": "Şah sarayı|Şərq bazarı|Qızılbaş kazarmaları|Məscidlər|Sənət emalatxanaları",
-    "city_isfahan_t": "İsfahan",
-    "city_isfahan_d": "Səfəvilərin parlaq paytaxtı, hakimiyyət və incəsənət mərkəzi.",
-    "city_isfahan_spots": "Şah meydanı|Saraylar|Ticarət məhəllələri|Bağlar|Zadəganların iqamətgahları",
-    "city_qazvin_t": "Qəzvin",
-    "city_qazvin_d": "İmperiyanı qoruyan hərbi qala və döyüşçülər məktəbi.",
-    "city_qazvin_spots": "Hərbi qala|Döyüşçü məktəbi|PvP arenası|Gildiya binaları",
     "path_title": "Şahın yolu",
     "path_subtitle": "Sadə təbəqədən nüfuzlu dövlət xadiminə qədər yolu keç.",
     "path_note": "Pillələr səviyyə və fraksiya nüfuzu ilə açılır. Təyinat titul və hər 20 saatdan bir maaş verir.",
@@ -1500,8 +1491,7 @@
     "intro": "Açılmış növlər: {total} növdən {n}",
     "discovered": "Qələbələr: {n}",
     "locked": "Hələ rast gəlinməyib",
-    "empty": "Hələ heç kimsə ilə rastlaşmamısan. İlk öldürmə qeydi açacaq."
-,
+    "empty": "Hələ heç kimsə ilə rastlaşmamısan. İlk öldürmə qeydi açacaq.",
     "milestone_title": "Kolleksiya mükafatları",
     "milestone_need": "Növ aç: {n}",
     "milestone_reward": "{gold} qızıl · {exp} təcrübə",
@@ -1692,7 +1682,9 @@
     "mob_harbor_brute": "Liman Qəlləxçısı",
     "mob_gulf_reef_raider": "Körfəz Rif Dəstəçisi",
     "mob_gulf_depth_lurker": "Dərinlik Qələmçisi",
-    "mob_gulf_leviathan_cub": "Körfəz Leviatanının Balası"
+    "mob_gulf_leviathan_cub": "Körfəz Leviatanının Balası",
+    "mob_archery_target": "Oxatan hədəfi",
+    "mob_siege_raider": "Paytaxt basqınçısı"
   },
   "decorations": {
     "trophy_boss": "Bossa Trofeisi",
@@ -1710,7 +1702,8 @@
     "mount_war_elephant": "Döyüş Filli",
     "mount_qizilbash_warhorse": "Qızılbaş Döyüş Atı",
     "mount_simurgh_chick": "Gənc Səmürg",
-    "mount_ghost_ship": "Kabus Gəmi"
+    "mount_ghost_ship": "Kabus Gəmi",
+    "mount_hero_steed": "Qəhrəman Atı"
   },
   "pet_abilities": {
     "pet_wolf": "Tənə Zərbəsi",
@@ -1718,7 +1711,8 @@
     "pet_cat": "Müalicəvi Mürəqqələmə",
     "pet_snake": "Zəhərli Tüpürmə",
     "pet_simurgh_chick": "Alov Nəfəsi",
-    "pet_dragon": "Əjderha Alovu"
+    "pet_dragon": "Əjderha Alovu",
+    "pet_hero_falcon": "Doğanın Gözü"
   },
   "pet_names": {
     "pet_wolf": "Boz Qurd",
@@ -1726,7 +1720,8 @@
     "pet_cat": "İsfahan Pişiyi",
     "pet_snake": "Şah Kobrası",
     "pet_simurgh_chick": "Səmürg Cücəsi",
-    "pet_dragon": "Əjderha Balağı"
+    "pet_dragon": "Əjderha Balağı",
+    "pet_hero_falcon": "İmperiya Doğanı"
   },
   "trade_contracts": {
     "trade_tabriz_isfahan_silk": "İsfahan üçün İpək",
