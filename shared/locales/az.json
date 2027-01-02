@@ -880,11 +880,9 @@
     "display_windowed": "Çərçivəli",
     "display_note": "«Tam ekran» brauzer panelini gizlədir. «Çərçivəsiz» — oyun bütün pəncərəni tutur. «Çərçivəli» — oyun boşluqlarla çərçivə içində.",
     "graphics": "Qrafika keyfiyyəti",
-    "gfx_low": "Zəif",
+    "gfx_low": "Aşağı",
     "gfx_medium": "Orta",
-    "gfx_good": "Yaxşı",
     "gfx_high": "Yüksək",
-    "gfx_epic": "Epik",
     "gfx_ultra": "Ultra",
     "music": "Musiqinin səsi",
     "sfx": "Effektlərin səsi",
@@ -916,7 +914,9 @@
     "change_password_btn": "Şifrəni dəyiş",
     "change_nick": "Adın dəyişməsi (500 AZENS)",
     "new_name": "Yeni ad",
-    "change_name": "Adı dəyiş"
+    "change_name": "Adı dəyiş",
+    "gfx_minimum": "Minimum",
+    "gfx_very_high": "Çox yüksək"
   },
   "loading": {
     "entering": "Dünyaya daxil olunur…",

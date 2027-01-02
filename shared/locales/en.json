@@ -882,9 +882,7 @@
     "graphics": "Graphics quality",
     "gfx_low": "Low",
     "gfx_medium": "Medium",
-    "gfx_good": "Good",
     "gfx_high": "High",
-    "gfx_epic": "Epic",
     "gfx_ultra": "Ultra",
     "music": "Music volume",
     "sfx": "Effects volume",
@@ -916,7 +914,9 @@
     "change_password_btn": "Change password",
     "change_nick": "Change name (500 AZENS)",
     "new_name": "New name",
-    "change_name": "Change name"
+    "change_name": "Change name",
+    "gfx_minimum": "Minimum",
+    "gfx_very_high": "Very high"
   },
   "loading": {
     "entering": "Entering the world…",

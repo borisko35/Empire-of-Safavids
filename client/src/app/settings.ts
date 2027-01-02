@@ -8,11 +8,11 @@
 // Панель настроек (#overlay-settings) читает и пишет сюда, движок
 // получает изменения через подписку onSettingsChange().
 
-export type GraphicsLevel = 'low' | 'medium' | 'good' | 'high' | 'epic' | 'ultra';
+export type GraphicsLevel = 'minimum' | 'low' | 'medium' | 'high' | 'very-high' | 'ultra';
 export type DisplayMode = 'fullscreen' | 'borderless' | 'windowed';
 
 /** От слабого к мощному — ровно в этом порядке идут пункты в меню */
-export const GRAPHICS_LEVELS: GraphicsLevel[] = ['low', 'medium', 'good', 'high', 'epic', 'ultra'];
+export const GRAPHICS_LEVELS: GraphicsLevel[] = ['minimum', 'low', 'medium', 'high', 'very-high', 'ultra'];
 export const DISPLAY_MODES: DisplayMode[] = ['fullscreen', 'borderless', 'windowed'];
 
 export interface GameSettings {
@@ -61,12 +61,12 @@ export interface GraphicsProfile {
 // Это было правдой когда-то; в 0.186 константа на месте. Запись стоила
 // проекту мягких теней, поэтому проверка shadowQuality сторожит её возврат.
 const PROFILES: Record<GraphicsLevel, GraphicsProfile> = {
-  low:    { pixelScale: 0.6,  shadows: false, shadowMapSize: 512,  fogFar: 240, weather: 0.30, ssao: false, ssr: false, bloom: false },
-  medium: { pixelScale: 0.8,  shadows: true,  shadowMapSize: 1024, fogFar: 340, weather: 0.55, ssao: false, ssr: false, bloom: false },
-  good:   { pixelScale: 1.0,  shadows: true,  shadowMapSize: 1024, fogFar: 440, weather: 0.75, ssao: true,  ssr: false, bloom: false },
-  high:   { pixelScale: 1.2,  shadows: true,  shadowMapSize: 2048, fogFar: 560, weather: 1.00, ssao: true,  ssr: true,  bloom: true },
-  epic:   { pixelScale: 1.45, shadows: true,  shadowMapSize: 2048, fogFar: 700, weather: 1.00, ssao: true,  ssr: true,  bloom: true },
-  ultra:  { pixelScale: 1.75, shadows: true,  shadowMapSize: 4096, fogFar: 850, weather: 1.00, ssao: true,  ssr: true,  bloom: true },
+  minimum: { pixelScale: 0.6,  shadows: false, shadowMapSize: 512,  fogFar: 240, weather: 0.30, ssao: false, ssr: false, bloom: false },
+  low:     { pixelScale: 0.8,  shadows: true,  shadowMapSize: 1024, fogFar: 340, weather: 0.55, ssao: false, ssr: false, bloom: false },
+  medium:  { pixelScale: 1.0,  shadows: true,  shadowMapSize: 1024, fogFar: 440, weather: 0.75, ssao: true,  ssr: false, bloom: false },
+  high:    { pixelScale: 1.2,  shadows: true,  shadowMapSize: 2048, fogFar: 560, weather: 1.00, ssao: true,  ssr: true,  bloom: true },
+  'very-high': { pixelScale: 1.45, shadows: true,  shadowMapSize: 2048, fogFar: 700, weather: 1.00, ssao: true,  ssr: true,  bloom: true },
+  ultra:   { pixelScale: 1.75, shadows: true,  shadowMapSize: 4096, fogFar: 850, weather: 1.00, ssao: true,  ssr: true,  bloom: true },
 };
 
 const KEY = 'eos_settings_v1';
