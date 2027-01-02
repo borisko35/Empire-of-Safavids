@@ -925,7 +925,13 @@
     "camera_smoothing": "Сглаживание камеры",
     "camera_auto_obstacle": "Автоматическое устранение препятствий",
     "cancel": "Отмена",
-    "default": "По умолчанию"
+    "default": "По умолчанию",
+    "tab_screen": "Экран",
+    "tab_graphics": "Графика",
+    "tab_sound": "Звук",
+    "tab_controls": "Управление",
+    "tab_game": "Игра",
+    "tab_account": "Аккаунт"
   },
   "loading": {
     "entering": "Вход в мир…",

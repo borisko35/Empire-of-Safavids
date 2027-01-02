@@ -925,7 +925,13 @@
     "camera_smoothing": "Camera smoothing",
     "camera_auto_obstacle": "Auto obstacle removal",
     "cancel": "Cancel",
-    "default": "Default"
+    "default": "Default",
+    "tab_screen": "Screen",
+    "tab_graphics": "Graphics",
+    "tab_sound": "Sound",
+    "tab_controls": "Controls",
+    "tab_game": "Game",
+    "tab_account": "Account"
   },
   "loading": {
     "entering": "Entering the world…",

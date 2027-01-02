@@ -925,7 +925,13 @@
     "camera_smoothing": "Kamera hamarlanması",
     "camera_auto_obstacle": "Avtomatik maneə aradan qaldırılması",
     "cancel": "Ləğv et",
-    "default": "Default"
+    "default": "Default",
+    "tab_screen": "Ekran",
+    "tab_graphics": "Qrafika",
+    "tab_sound": "Səs",
+    "tab_controls": "İdarə",
+    "tab_game": "Oyun",
+    "tab_account": "Hesab"
   },
   "loading": {
     "entering": "Dünyaya daxil olunur…",

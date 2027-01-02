@@ -2245,6 +2245,7 @@ function wireSettings(): void {
   const camSmooth = $('set-cam-smooth') as HTMLInputElement;
   const camObstacle = $('set-cam-obstacle') as HTMLInputElement;
   const settingsSearch = $('settings-search') as HTMLInputElement;
+  const settingsTabs = $('overlay-settings')?.querySelector('.settings-tabs') as HTMLElement | null;
 
   // Значения настроек → элементы панели
   const paint = (): void => {
@@ -2280,6 +2281,7 @@ function wireSettings(): void {
 
   const open = (): void => {
     paint();
+    settingsTabs?.querySelector('.tab.active')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     $('overlay-menu')?.classList.add('hidden');
     $('overlay-settings')?.classList.remove('hidden');
     // Привязанные аккаунты подгружаем при открытии настроек: они могли
@@ -2395,6 +2397,19 @@ function wireSettings(): void {
     card?.querySelectorAll('.settings-group').forEach((g) => {
       const text = (g as HTMLElement).innerText.toLowerCase();
       (g as HTMLElement).classList.toggle('hidden', q.length > 0 && !text.includes(q));
+    });
+  });
+
+  settingsTabs?.addEventListener('click', (e) => {
+    const tab = (e.target as HTMLElement).closest('.tab')?.getAttribute('data-tab');
+    if (!tab) return;
+    settingsTabs.querySelectorAll('.tab').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-tab') === tab);
+    });
+    const card = $('overlay-settings');
+    card?.querySelectorAll('[data-tab]').forEach((el) => {
+      if (el.classList.contains('settings-tabs')) return;
+      (el as HTMLElement).classList.toggle('hidden', el.getAttribute('data-tab') !== tab);
     });
   });
 

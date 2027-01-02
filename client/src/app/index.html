@@ -489,9 +489,17 @@
     <div class="overlay hidden" id="overlay-settings">
       <div class="settings-card">
         <h2 class="settings-title" data-i18n="settings.title"></h2>
+        <div class="tabs settings-tabs">
+          <button class="tab active" data-tab="screen" data-i18n="settings.tab_screen"></button>
+          <button class="tab" data-tab="graphics" data-i18n="settings.tab_graphics"></button>
+          <button class="tab" data-tab="sound" data-i18n="settings.tab_sound"></button>
+          <button class="tab" data-tab="controls" data-i18n="settings.tab_controls"></button>
+          <button class="tab" data-tab="game" data-i18n="settings.tab_game"></button>
+          <button class="tab" data-tab="account" data-i18n="settings.tab_account"></button>
+        </div>
         <input type="text" id="settings-search" placeholder="🔎 Найти настройку..." class="settings-search">
 
-        <div class="settings-group">
+        <div class="settings-group" data-tab="screen">
           <h4 class="settings-legend" data-i18n="settings.display"></h4>
           <div class="segmented" id="set-display">
             <button type="button" data-mode="fullscreen" data-i18n="settings.display_fullscreen"></button>
@@ -501,7 +509,7 @@
           <p class="settings-note" data-i18n="settings.display_note"></p>
         </div>
 
-        <div class="settings-group">
+        <div class="settings-group" data-tab="graphics">
           <h4 class="settings-legend" data-i18n="settings.graphics"></h4>
           <div class="segmented segmented-wrap" id="set-graphics">
             <button type="button" data-level="minimum" data-i18n="settings.gfx_minimum"></button>
@@ -513,7 +521,7 @@
           </div>
         </div>
 
-        <div class="settings-group">
+        <div class="settings-group" data-tab="sound">
           <label class="settings-row">
             <span data-i18n="settings.music"></span>
             <input type="range" id="set-music" min="0" max="100" value="50">
@@ -547,7 +555,7 @@
             <input type="checkbox" id="set-fog" checked>
           </label>
 
-          <div class="settings-group">
+          <div class="settings-group" data-tab="controls">
             <h4 class="settings-legend" data-i18n="settings.camera"></h4>
             <label class="settings-row">
               <span data-i18n="settings.camera_sensitivity"></span>
@@ -587,7 +595,7 @@
         <!-- Привязанные аккаунты. Стоит в настройках, потому что это
              про безопасность входа: игрок должен видеть, какими способами
              он может войти, и не потерять к аккаунту доступ. -->
-        <div class="settings-group link-group">
+        <div class="settings-group link-group" data-tab="account">
           <h4 class="settings-legend" data-i18n="link.title"></h4>
           <p class="link-hint" data-i18n="link.hint"></p>
           <div id="link-accounts"></div>
@@ -595,7 +603,7 @@
           <p class="link-error hidden" id="link-error"></p>
         </div>
 
-        <div class="settings-keys">
+        <div class="settings-keys" data-tab="controls">
           <h4 data-i18n="settings.controls"></h4>
           <div class="key-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span data-i18n="settings.k_move"></span></div>
           <div class="key-row"><kbd>Shift</kbd> <span data-i18n="settings.k_run"></span></div>
