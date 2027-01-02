@@ -2211,6 +2211,10 @@ input, select { font: inherit; }
   background: rgba(7,15,27,0.95); border-top: 1px solid rgba(201,168,76,0.3);
   z-index: 10;
 }
+.settings-card::-webkit-scrollbar { width: 8px; }
+.settings-card::-webkit-scrollbar-track { background: rgba(7,15,27,0.6); }
+.settings-card::-webkit-scrollbar-thumb { background: rgba(201,168,76,0.5); border-radius: 4px; }
+.settings-card::-webkit-scrollbar-thumb:hover { background: rgba(201,168,76,0.8); }
 .settings-card {
   min-width: 500px; max-width: 550px;
   background: linear-gradient(180deg, rgba(7,15,27,0.97) 0%, rgba(15,25,42,0.99) 100%);
