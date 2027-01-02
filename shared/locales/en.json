@@ -923,7 +923,9 @@
     "camera_distance": "Camera distance",
     "camera_rotation": "Rotation speed",
     "camera_smoothing": "Camera smoothing",
-    "camera_auto_obstacle": "Auto obstacle removal"
+    "camera_auto_obstacle": "Auto obstacle removal",
+    "cancel": "Cancel",
+    "default": "Default"
   },
   "loading": {
     "entering": "Entering the world…",

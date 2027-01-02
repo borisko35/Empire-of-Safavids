@@ -77,7 +77,7 @@ const PROFILES: Record<GraphicsLevel, GraphicsProfile> = {
 
 const KEY = 'eos_settings_v1';
 
-const DEFAULTS: GameSettings = {
+export const DEFAULTS: GameSettings = {
   // Фактический заводской уровень выдаёт defaultGraphics() (адаптивный);
   // значение здесь — только для полноты типа.
   graphics: 'good',

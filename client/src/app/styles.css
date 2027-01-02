@@ -2204,6 +2204,13 @@ input, select { font: inherit; }
 .guild-btn:hover { background: rgba(201, 168, 76, 0.22); }
 
 /* ═══ Оверлей настроек ═══ */
+.settings-footer {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 550px; padding: 12px 40px;
+  display: flex; gap: 10px; justify-content: center;
+  background: rgba(7,15,27,0.95); border-top: 1px solid rgba(201,168,76,0.3);
+  z-index: 10;
+}
 .settings-card {
   min-width: 500px; max-width: 550px;
   background: linear-gradient(180deg, rgba(7,15,27,0.97) 0%, rgba(15,25,42,0.99) 100%);

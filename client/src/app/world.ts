@@ -2289,7 +2289,19 @@ function wireSettings(): void {
   const close = (): void => $('overlay-settings')?.classList.add('hidden');
 
   $('btn-settings')?.addEventListener('click', open);
-  $('settings-close')?.addEventListener('click', close);
+  $('settings-apply')?.addEventListener('click', close);
+  $('settings-cancel')?.addEventListener('click', close);
+  $('settings-default')?.addEventListener('click', () => {
+    // Reset to defaults (graphics adaptive default not reset here)
+    updateSettings({
+      music: DEFAULTS.music, sfx: DEFAULTS.sfx, hints: DEFAULTS.hints,
+      minimap: DEFAULTS.minimap, fog: DEFAULTS.fog, autobattle: DEFAULTS.autobattle,
+      cameraSensitivity: DEFAULTS.cameraSensitivity, cameraInvertY: DEFAULTS.cameraInvertY,
+      cameraDistance: DEFAULTS.cameraDistance, cameraRotationSpeed: DEFAULTS.cameraRotationSpeed,
+      cameraSmoothing: DEFAULTS.cameraSmoothing, cameraAutoObstacle: DEFAULTS.cameraAutoObstacle,
+    });
+    paint();
+  });
   $('btn-claim')?.addEventListener('click', () => { void promptClaimAccount(); });
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && !$('overlay-settings')?.classList.contains('hidden')) close();

@@ -923,7 +923,9 @@
     "camera_distance": "Расстояние камеры",
     "camera_rotation": "Скорость вращения",
     "camera_smoothing": "Сглаживание камеры",
-    "camera_auto_obstacle": "Автоматическое устранение препятствий"
+    "camera_auto_obstacle": "Автоматическое устранение препятствий",
+    "cancel": "Отмена",
+    "default": "По умолчанию"
   },
   "loading": {
     "entering": "Вход в мир…",

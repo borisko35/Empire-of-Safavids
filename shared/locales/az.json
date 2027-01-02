@@ -923,7 +923,9 @@
     "camera_distance": "Kamera məsafəsi",
     "camera_rotation": "Dönmə sürəti",
     "camera_smoothing": "Kamera hamarlanması",
-    "camera_auto_obstacle": "Avtomatik maneə aradan qaldırılması"
+    "camera_auto_obstacle": "Avtomatik maneə aradan qaldırılması",
+    "cancel": "Ləğv et",
+    "default": "Default"
   },
   "loading": {
     "entering": "Dünyaya daxil olunur…",
