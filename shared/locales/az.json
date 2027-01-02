@@ -931,7 +931,8 @@
     "tab_sound": "Səs",
     "tab_controls": "İdarə",
     "tab_game": "Oyun",
-    "tab_account": "Hesab"
+    "tab_account": "Hesab",
+    "currencies": "Valyutalar"
   },
   "loading": {
     "entering": "Dünyaya daxil olunur…",
@@ -2296,5 +2297,10 @@
     "broken": "Doğrandı",
     "ignited": "Yağ alışdı",
     "collapsed": "Sutəm çökdü"
+  },
+  "currency": {
+    "silver": "Gümüş",
+    "gold": "Qızıl",
+    "azens": "AZENS"
   }
 }

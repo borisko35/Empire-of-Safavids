@@ -931,7 +931,8 @@
     "tab_sound": "Sound",
     "tab_controls": "Controls",
     "tab_game": "Game",
-    "tab_account": "Account"
+    "tab_account": "Account",
+    "currencies": "Currencies"
   },
   "loading": {
     "entering": "Entering the world…",
@@ -2296,5 +2297,10 @@
     "broken": "Smashed",
     "ignited": "The oil catches fire",
     "collapsed": "The awning comes down"
+  },
+  "currency": {
+    "silver": "Silver",
+    "gold": "Gold",
+    "azens": "AZENS"
   }
 }

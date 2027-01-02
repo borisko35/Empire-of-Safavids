@@ -931,7 +931,8 @@
     "tab_sound": "Звук",
     "tab_controls": "Управление",
     "tab_game": "Игра",
-    "tab_account": "Аккаунт"
+    "tab_account": "Аккаунт",
+    "currencies": "Валюты"
   },
   "loading": {
     "entering": "Вход в мир…",
@@ -2296,5 +2297,10 @@
     "broken": "Развалено",
     "ignited": "Масло занялось",
     "collapsed": "Навес рухнул"
+  },
+  "currency": {
+    "silver": "Серебро",
+    "gold": "Золото",
+    "azens": "АЗЭНС"
   }
 }
