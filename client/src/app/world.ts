@@ -2342,6 +2342,32 @@ function wireSettings(): void {
     paint();
   });
 
+  // ── Обновление пояснения к пресету ──
+  function updateGfxNote(): void {
+    const level = getSettings().graphics;
+    const noteMap: Record<string, string> = {
+      low:   'Минимальные настройки для слабых ПК',
+      medium: 'Средние настройки для большинства конфигураций',
+      high:   'Высокие настройки для современного железа',
+      very-high: 'Очень высокие настройки для мощного железа',
+      ultra:  'Максимальное качество; требует хорошего железа',
+    };
+    const note = document.getElementById('gfx-note');
+    if (note) note.textContent = noteMap[level] ?? '';
+  }
+
+  // Вызываем при загрузке настроек
+  updateGfxNote();
+
+  // При каждом изменении графики обновляем заметку
+  gfxBox?.addEventListener('click', (e) => {
+    const level = (e.target as HTMLElement).closest('button')?.getAttribute('data-level') as GraphicsLevel | null;
+    if (!level) return;
+    updateSettings({ graphics: level });
+    paint();
+    updateGfxNote();
+  });
+
   // ── Звук ──
   music?.addEventListener('input', () => updateSettings({ music: Number(music.value) }));
   sfx?.addEventListener('input', () => updateSettings({ sfx: Number(sfx.value) }));
