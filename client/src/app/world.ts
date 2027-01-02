@@ -2244,6 +2244,7 @@ function wireSettings(): void {
   const camRot = $('set-cam-rot') as HTMLInputElement;
   const camSmooth = $('set-cam-smooth') as HTMLInputElement;
   const camObstacle = $('set-cam-obstacle') as HTMLInputElement;
+  const settingsSearch = $('settings-search') as HTMLInputElement;
 
   // Значения настроек → элементы панели
   const paint = (): void => {
@@ -2387,6 +2388,15 @@ function wireSettings(): void {
   camRot?.addEventListener('input', () => updateSettings({ cameraRotationSpeed: Number(camRot.value) }));
   camSmooth?.addEventListener('change', () => updateSettings({ cameraSmoothing: camSmooth.checked }));
   camObstacle?.addEventListener('change', () => updateSettings({ cameraAutoObstacle: camObstacle.checked }));
+
+  settingsSearch?.addEventListener('input', () => {
+    const q = settingsSearch.value.toLowerCase().trim();
+    const card = $('overlay-settings');
+    card?.querySelectorAll('.settings-group').forEach((g) => {
+      const text = (g as HTMLElement).innerText.toLowerCase();
+      (g as HTMLElement).classList.toggle('hidden', q.length > 0 && !text.includes(q));
+    });
+  });
 
   // Любое изменение настроек: подтянуть активные кнопки и применить в движке
   onSettingsChange(() => {
