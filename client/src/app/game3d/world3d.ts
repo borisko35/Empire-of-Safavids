@@ -2168,12 +2168,14 @@ private roll = 0;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
     // SSAO + SSR + Bloom требуют обновления размера при изменении окна
+    // pixelRatio мог измениться (setGraphics меняет его через pixelScale),
+    // поэтому синхронизируем composer с рендерером ДО setSize.
+    this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.setSize(this.container.clientWidth, this.container.clientHeight);
-    // Отложенный проход держит свои цели: без этого G-buffer остаётся
-    // прежнего размера, а AO читается по неверным экранным координатам.
-    this.deferred?.setSize(this.container.clientWidth, this.container.clientHeight);
-    this.ssrPass.setSize(this.container.clientWidth, this.container.clientHeight);
-    this.bloomPass.setSize(this.container.clientWidth, this.container.clientHeight);
+    // Отложенный проход, SSR и bloom держат свои цели: composer.setSize уже
+    // вызвал их setSize с учётом pixelRatio (device-пиксели). Ручной вызов
+    // с CSS-пикселями сужал бы цели и ломал выравнивание буферов — поэтому
+    // здесь ничего не дублируем.
   };
 
   private onMouseDown = (e: MouseEvent) => {
